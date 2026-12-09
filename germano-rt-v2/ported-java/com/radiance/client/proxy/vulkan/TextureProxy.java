@@ -523,21 +523,23 @@ public class TextureProxy {
         }
     }
 
-    public synchronized static void prepareImage(NativeImage.InternalGlFormat internalFormat, int textureId,
+    /**
+     * Converts NativeImage's channel layout to the matching Vulkan storage format.
+     *
+     * This preserves byte width/channel count for the JNI upload path. Luminance
+     * sampling semantics still need validation in the native shader/resource path.
+     */
+    public synchronized static void prepareImage(NativeImage.Format imageFormat, int textureId,
         int mipLevels, int width, int height) {
         if (Profiler.ENABLED) {
-            Profiler.enter("java.TextureProxy.prepareImageInternalFormat");
+            Profiler.enter("java.TextureProxy.prepareImageNativeImageFormat");
         }
         try {
-            VulkanConstants.VkFormat format = switch (internalFormat) {
-                case RGBA:
-                    yield VulkanConstants.VkFormat.VK_FORMAT_R8G8B8A8_UNORM;
-                case RGB:
-                    yield VulkanConstants.VkFormat.VK_FORMAT_R8G8B8_UNORM;
-                case RG:
-                    yield VulkanConstants.VkFormat.VK_FORMAT_R8G8_UNORM;
-                case RED:
-                    yield VulkanConstants.VkFormat.VK_FORMAT_R8_UNORM;
+            VulkanConstants.VkFormat format = switch (imageFormat) {
+                case RGBA -> VulkanConstants.VkFormat.VK_FORMAT_R8G8B8A8_UNORM;
+                case RGB -> VulkanConstants.VkFormat.VK_FORMAT_R8G8B8_UNORM;
+                case LUMINANCE_ALPHA -> VulkanConstants.VkFormat.VK_FORMAT_R8G8_UNORM;
+                case LUMINANCE -> VulkanConstants.VkFormat.VK_FORMAT_R8_UNORM;
             };
             prepareImage(textureId, mipLevels, width, height, format);
         } finally {

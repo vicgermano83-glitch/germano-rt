@@ -120,7 +120,7 @@ public class TextureTracker {
             }
         }
 
-        public Texture(int width, int height, NativeImage.InternalGlFormat format, int maxLayer) {
+        public Texture(int width, int height, NativeImage.Format format, int maxLayer) {
             this(width, height, getChannel(format), getFormat(format), maxLayer,
                 nextTextureGeneration.incrementAndGet());
         }
@@ -131,24 +131,24 @@ public class TextureTracker {
                 nextTextureGeneration.incrementAndGet());
         }
 
-        private static int getChannel(NativeImage.InternalGlFormat internalFormat) {
+        private static int getChannel(NativeImage.Format internalFormat) {
             return switch (internalFormat) {
                 case RGBA -> 4;
                 case RGB -> 3;
-                case RG -> 2;
-                case RED -> 1;
+                case LUMINANCE_ALPHA -> 2;
+                case LUMINANCE -> 1;
                 default -> throw new IllegalArgumentException(
                     "Unknown internal format: " + internalFormat);
             };
         }
 
         private static VulkanConstants.VkFormat getFormat(
-            NativeImage.InternalGlFormat internalFormat) {
+            NativeImage.Format internalFormat) {
             return switch (internalFormat) {
                 case RGBA -> VulkanConstants.VkFormat.VK_FORMAT_R8G8B8A8_UNORM;
                 case RGB -> VulkanConstants.VkFormat.VK_FORMAT_R8G8B8_UNORM;
-                case RG -> VulkanConstants.VkFormat.VK_FORMAT_R8G8_UNORM;
-                case RED -> VulkanConstants.VkFormat.VK_FORMAT_R8_UNORM;
+                case LUMINANCE_ALPHA -> VulkanConstants.VkFormat.VK_FORMAT_R8G8_UNORM;
+                case LUMINANCE -> VulkanConstants.VkFormat.VK_FORMAT_R8_UNORM;
             };
         }
     }

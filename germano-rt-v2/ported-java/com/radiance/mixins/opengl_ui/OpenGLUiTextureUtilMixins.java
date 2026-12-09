@@ -1,24 +1,13 @@
 package com.radiance.mixins.opengl_ui;
 
-import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.platform.TextureUtil;
-import com.radiance.client.proxy.vulkan.TextureProxy;
-import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-
-@Mixin(TextureUtil.class)
-public class OpenGLUiTextureUtilMixins {
-
-    @Inject(method = "prepareImage(Lcom/mojang/blaze3d/platform/NativeImage$InternalGlFormat;IIII)V",
-        at = @At(value = "TAIL"))
-    private static void prepareNativeImage(NativeImage.InternalGlFormat internalFormat,
-        int id,
-        int maxLevel,
-        int width,
-        int height,
-        CallbackInfo ci) {
-        TextureProxy.prepareImage(internalFormat, id, maxLevel + 1, width, height);
+/**
+ * Disabled for Minecraft 26.3.
+ *
+ * The legacy TextureUtil.prepareImage hook no longer exists. Texture resource
+ * tracking must be reimplemented against RenderPearl GpuDevice/GpuTexture
+ * lifecycle before a replacement Mixin can safely be registered.
+ */
+public final class OpenGLUiTextureUtilMixins {
+    private OpenGLUiTextureUtilMixins() {
     }
 }
