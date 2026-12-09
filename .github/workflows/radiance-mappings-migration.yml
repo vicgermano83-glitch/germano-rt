@@ -55,6 +55,23 @@ jobs:
             --mappings "net.minecraft:mappings:1.21.4" \
             --input radiance.accesswidener \
             --output germano_rtx.classtweaker
+          echo "Generated Class Tweaker header:"
+          head -n 1 germano_rtx.classtweaker | tr -d '\r'
+          # Loom migrates the entries to the requested official Mojang names,
+          # but its writer currently labels the output namespace as "named".
+          # Minecraft 26.1+ uses the unobfuscated "official" runtime namespace.
+          header="$(head -n 1 germano_rtx.classtweaker | tr -d '\r')"
+          case "$header" in
+            "classTweaker v1 named")
+              sed -i '1s/^classTweaker v1 named$/classTweaker v1 official/' germano_rtx.classtweaker
+              ;;
+            "classTweaker v1 official")
+              ;;
+            *)
+              echo "Unexpected Class Tweaker header: '$header'"
+              exit 1
+              ;;
+          esac
           head -n 1 germano_rtx.classtweaker | grep -Fx "classTweaker v1 official"
           mkdir -p ../src/main/resources
           cp germano_rtx.classtweaker ../src/main/resources/germano_rtx.classtweaker
@@ -92,6 +109,7 @@ jobs:
           name: germano-rt-26.3-compile-probe
           path: |
             germano-rt-v2/ported-java/
+            germano-rt-v2/mapping-migration/germano_rtx.classtweaker
             germano-rt-v2/src/main/resources/germano_rtx.classtweaker
             germano-rt-v2/compile-26.3.log
           if-no-files-found: warn
