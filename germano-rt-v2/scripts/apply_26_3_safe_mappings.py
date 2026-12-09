@@ -61,10 +61,10 @@ def main() -> int:
             return 2
         enum_source = enum_path.read_text(encoding="utf-8")
         transformations = (
-            ("import net.minecraft.util.OptionEnum;\\n", ""),
+            ("import net.minecraft.util.OptionEnum;\n", ""),
             ("implements OptionEnum, StringRepresentable", "implements StringRepresentable"),
-            ("    @Override\\n    public int getId()", "    public int getId()"),
-            ("    @Override\\n    public String getKey()", "    public String getKey()"),
+            ("    @Override\n    public int getId()", "    public int getId()"),
+            ("    @Override\n    public String getKey()", "    public String getKey()"),
         )
         for old, new in transformations:
             if enum_source.count(old) != 1:
