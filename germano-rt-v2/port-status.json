@@ -4,8 +4,9 @@
     "mixins_verified": false,
     "jni_verified": false,
     "native_dll_built": false,
-    "runtime_smoke_test": false
+    "runtime_smoke_test": false,
+    "class_tweaker_migrated": false
   },
   "artifact_available": false,
-  "note": "The Java renderer source still uses Yarn names from Minecraft 1.21.4. Do not package a 26.3 JAR until every check is true."
+  "note": "Java source names are migrated, but the class tweaker must also be converted from the legacy named access widener before compiling 26.3."
 }
