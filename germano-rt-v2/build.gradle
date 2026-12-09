@@ -165,6 +165,7 @@ sourceSets {
             def migratedJavaDir = file("ported-java")
             srcDir(migratedJavaDir.exists() ? migratedJavaDir : file("upstream/Radiance/src/main/java"))
             exclude "com/radiance/client/mod_support/distant_horizons/**"
+            exclude "com/radiance/client/mod_support/ModSupport.java"
             exclude "com/radiance/mixins/mod_support/distant_horizons/**"
             srcDir(generatedProfilerSourceDir)
             srcDir(generatedUiBackendSourceDir)
