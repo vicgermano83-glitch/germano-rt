@@ -1,0 +1,11 @@
+{
+  "checks": {
+    "mappings_migrated": false,
+    "mixins_verified": false,
+    "jni_verified": false,
+    "native_dll_built": false,
+    "runtime_smoke_test": false
+  },
+  "artifact_available": false,
+  "note": "The Java renderer source still uses Yarn names from Minecraft 1.21.4. Do not package a 26.3 JAR until every check is true."
+}
