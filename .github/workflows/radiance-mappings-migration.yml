@@ -55,24 +55,27 @@ jobs:
             --mappings "net.minecraft:mappings:1.21.4" \
             --input radiance.accesswidener \
             --output germano_rtx.classtweaker
-          echo "Generated Class Tweaker header:"
-          head -n 1 germano_rtx.classtweaker | tr -d '\r'
-          # Loom migrates the entries to the requested official Mojang names,
-          # but its writer currently labels the output namespace as "named".
-          # Minecraft 26.1+ uses the unobfuscated "official" runtime namespace.
-          header="$(head -n 1 germano_rtx.classtweaker | tr -d '\r')"
+          echo "Generated remapped legacy header:"
+          header="$(head -n 1 germano_rtx.classtweaker | tr '\t' ' ' | tr -d '\r')"
           case "$header" in
-            "classTweaker v1 named")
-              sed -i '1s/^classTweaker v1 named$/classTweaker v1 official/' germano_rtx.classtweaker
+            "accessWidener v2 named")
+              # The remapped file has 66 accessible class/method/field entries.
+              # Their directives are the same in Class Tweaker v1; convert the
+              # full format header and namespace only after the name remapping.
+              sed -i '1s/^accessWidener[[:space:]]v2[[:space:]]named$/classTweaker\tv1\tofficial/' germano_rtx.classtweaker
               ;;
             "classTweaker v1 official")
               ;;
             *)
-              echo "Unexpected Class Tweaker header: '$header'"
+              echo "Unexpected migrated header: '$header'"
               exit 1
               ;;
           esac
-          head -n 1 germano_rtx.classtweaker | grep -Fx "classTweaker v1 official"
+          final_header="$(head -n 1 germano_rtx.classtweaker | tr '\t' ' ' | tr -d '\r')"
+          test "$final_header" = "classTweaker v1 official"
+          awk 'NR > 1 && NF { if ($1 != "accessible" || !($2 == "class" || $2 == "method" || $2 == "field")) bad = 1 } END { exit bad }' germano_rtx.classtweaker
+          echo "Verified Class Tweaker v1 header and access directives:"
+          head -n 5 germano_rtx.classtweaker
           mkdir -p ../src/main/resources
           cp germano_rtx.classtweaker ../src/main/resources/germano_rtx.classtweaker
 
