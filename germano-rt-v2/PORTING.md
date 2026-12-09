@@ -35,7 +35,8 @@ O renderer 26.x também passou por mudanças importantes; as classes mixin de re
 | --- | --- | --- |
 | Fontes Radiance/MCVR/Advanced | Fixadas | Submódulos iguais aos SHAs em `port-target.json` |
 | Gradle/Fabric 26.3 | Preparado | Plugin não-remapeador, Java 25 e dependências 26.3 |
-| Yarn → Mojang 1.21.4 | Preparada | Workspace e script criados; saída ainda precisa ser gerada/revisada |
+| Yarn → Mojang 1.21.4 | Concluída | 183 arquivos migrados e commitados em `ported-java/` |
+| Class tweaker `named` → `official` | Pendente | Converter o access widener antigo para class tweaker oficial e validar entradas |
 | APIs Minecraft/Fabric 26.3 | Pendente | Chamadas e tipos atualizados e compilados |
 | Mixins de renderização | Pendente | Targets/injections atualizados e aplicados sem erro em 26.3 |
 | Distant Horizons | Desativado | Integração antiga foi excluída até existir API 26.3 |
