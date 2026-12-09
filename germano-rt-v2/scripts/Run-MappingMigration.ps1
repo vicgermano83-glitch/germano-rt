@@ -84,6 +84,30 @@ if (-not (Test-Path $Override)) {
 }
 Copy-Item -LiteralPath $Override -Destination $OverrideTarget -Force
 
+$BlockTintOverrides = @(
+    @{
+        Source = "src/porting-overrides/BlockColorEmissionProvider.java"
+        Target = "com/radiance/client/util/BlockColorEmissionProvider.java"
+    },
+    @{
+        Source = "src/porting-overrides/IBlockColorsExt.java"
+        Target = "com/radiance/mixin_related/extensions/vulkan_render_integration/IBlockColorsExt.java"
+    },
+    @{
+        Source = "src/porting-overrides/BlockColorsMixins.java"
+        Target = "com/radiance/mixins/vulkan_render_integration/BlockColorsMixins.java"
+    }
+)
+foreach ($Entry in $BlockTintOverrides) {
+    $SourcePath = Join-Path $ProjectRoot $Entry.Source
+    $TargetPath = Join-Path $OutputDir $Entry.Target
+    if (-not (Test-Path $SourcePath)) {
+        throw "Override 26.3 ausente: $SourcePath"
+    }
+    Copy-Item -LiteralPath $SourcePath -Destination $TargetPath -Force
+    Write-Host "Override 26.3 aplicado: $TargetPath"
+}
+
 Write-Host "Migração de mappings gerou $($JavaFiles.Count) arquivos Java."
 Write-Host "Class tweaker convertido: $ResourceTweaker"
 Write-Host "Override 26.3 aplicado: $OverrideTarget"
