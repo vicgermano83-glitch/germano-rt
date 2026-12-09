@@ -94,6 +94,18 @@ jobs:
           cp germano-rt-v2/src/porting-overrides/BlockColorsMixins.java germano-rt-v2/ported-java/com/radiance/mixins/vulkan_render_integration/BlockColorsMixins.java
           test -s germano-rt-v2/ported-java/com/radiance/mixins/vulkan_render_integration/BlockColorsMixins.java
 
+      - name: Apply 26.3 native image format overrides
+        run: |
+          cp germano-rt-v2/src/porting-overrides/TextureProxy.java germano-rt-v2/ported-java/com/radiance/client/proxy/vulkan/TextureProxy.java
+          cp germano-rt-v2/src/porting-overrides/TextureTracker.java germano-rt-v2/ported-java/com/radiance/client/texture/TextureTracker.java
+          cp germano-rt-v2/src/porting-overrides/VulkanConstants.java germano-rt-v2/ported-java/com/radiance/client/constant/VulkanConstants.java
+          cp germano-rt-v2/src/porting-overrides/OpenGLUiTextureUtilMixins.java germano-rt-v2/ported-java/com/radiance/mixins/opengl_ui/OpenGLUiTextureUtilMixins.java
+          test "$(grep -R 'InternalGlFormat' germano-rt-v2/ported-java/com/radiance/client/proxy/vulkan/TextureProxy.java germano-rt-v2/ported-java/com/radiance/client/texture/TextureTracker.java germano-rt-v2/ported-java/com/radiance/client/constant/VulkanConstants.java | wc -l)" -eq 0
+          if grep -q 'opengl_ui.OpenGLUiTextureUtilMixins' germano-rt-v2/src/main/resources/radiance.mixins.json; then
+            echo "The 26.3 TextureUtil mixin must remain disabled."
+            exit 1
+          fi
+
       - name: Apply verified 26.3 symbol renames
         run: |
           python3 germano-rt-v2/scripts/apply_26_3_safe_mappings.py germano-rt-v2/ported-java
