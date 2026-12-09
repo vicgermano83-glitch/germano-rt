@@ -147,7 +147,7 @@ public class MipmapUtil {
             outA = totalAlpha / 4.0F;
             outR = (r1 * a1 + r2 * a2 + r3 * a3 + r4 * a4) / totalAlpha;
             outG = (g1 * a1 + g2 * a2 + g3 * a3 + g4 * a4) / totalAlpha;
-            outB = (b1 * a1 + b2 * a2 + b3 * a3 + b4 * b4) / totalAlpha;
+            outB = (b1 * a1 + b2 * a2 + b3 * a3 + b4 * a4) / totalAlpha;
         } else {
             return 0;
         }
