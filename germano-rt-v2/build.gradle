@@ -212,6 +212,8 @@ compileJava {
     dependsOn tasks.named("generateProfilerBuildConfig")
     dependsOn tasks.named("generateUiBackendBuildConfig")
     options.compilerArgs += ['-h', "${projectDir}/src/main/native/include"]
+    // Surface enough diagnostics to audit the full 26.3 rendering API migration.
+    options.compilerArgs += ['-Xmaxerrs', '500']
     outputs.upToDateWhen { false }
 }
 
