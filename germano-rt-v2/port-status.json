@@ -1,12 +1,14 @@
 {
   "checks": {
-    "mappings_migrated": false,
+    "mappings_migrated": true,
+    "class_tweaker_migrated": true,
+    "java_compile": false,
+    "rendering_api_ported": false,
     "mixins_verified": false,
     "jni_verified": false,
     "native_dll_built": false,
-    "runtime_smoke_test": false,
-    "class_tweaker_migrated": false
+    "runtime_smoke_test": false
   },
   "artifact_available": false,
-  "note": "Java source names are migrated, but the class tweaker must also be converted from the legacy named access widener before compiling 26.3."
+  "note": "183 Java source files and 66 access rules have been name-migrated; Class Tweaker v1 has been generated. The Minecraft 26.3 compile probe currently fails on rendering API incompatibilities. No distributable JAR or native DLL is available."
 }
