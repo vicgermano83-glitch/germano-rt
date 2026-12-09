@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/radiance-mappings-migration.yml'
       - 'germano-rt-v2/mapping-migration/**'
+      - 'germano-rt-v2/build.gradle'
       - 'germano-rt-v2/scripts/**'
       - 'germano-rt-v2/src/porting-overrides/**'
       - 'germano-rt-v2/docs/**'
