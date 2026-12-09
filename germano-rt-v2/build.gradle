@@ -143,6 +143,9 @@ tasks.register("generateUiBackendMixins") {
     outputs.dir(generatedUiBackendResourceDir)
     doLast {
         def json = new JsonSlurper().parse(sourceMixinJsonFile)
+        // Distant Horizons has no verified 26.3 integration in this port yet.
+        json.mixins = (json.mixins ?: []).findAll { !it.startsWith("mod_support.distant_horizons.") }
+        json.client = (json.client ?: []).findAll { !it.startsWith("mod_support.distant_horizons.") }
         if (openGLUiBackend) {
             json.mixins = json.mixins.findAll { !openglExcludedMixins.contains(it) }
             json.client = json.client.findAll { !openglExcludedMixins.contains(it) }
@@ -159,7 +162,10 @@ tasks.register("generateUiBackendMixins") {
 sourceSets {
     main {
         java {
-            srcDir("upstream/Radiance/src/main/java")
+            def migratedJavaDir = file("ported-java")
+            srcDir(migratedJavaDir.exists() ? migratedJavaDir : file("upstream/Radiance/src/main/java"))
+            exclude "com/radiance/client/mod_support/distant_horizons/**"
+            exclude "com/radiance/mixins/mod_support/distant_horizons/**"
             srcDir(generatedProfilerSourceDir)
             srcDir(generatedUiBackendSourceDir)
             if (openGLUiBackend) {
@@ -290,7 +296,7 @@ dependencies {
 
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 
-    modCompileOnly "maven.modrinth:distanthorizons:jdqxJVAy"
+    // Distant Horizons integration remains disabled until its 26.3 API port is verified.
 
 
     // https://mvnrepository.com/artifact/org.yaml/snakeyaml
