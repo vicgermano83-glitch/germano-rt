@@ -18,27 +18,27 @@ public record PotentialValuesBasedCallbacksNoValue<T>(List<T> values, Codec<T> c
     OptionInstance.CycleableValueSet<T> {
 
     @Override
-    public Optional<T> validate(T value) {
+    public Optional<T> validateValue(T value) {
         return this.values.contains(value) ? Optional.of(value) : Optional.empty();
     }
 
     @Override
-    public CycleButton.ValueListSupplier<T> getValues() {
+    public CycleButton.ValueListSupplier<T> valueListSupplier() {
         return CycleButton.ValueListSupplier.create(this.values);
     }
 
     @Override
-    public Function<OptionInstance<T>, AbstractWidget> getWidgetCreator(
+    public Function<OptionInstance<T>, AbstractWidget> createButton(
         TooltipSupplier<T> tooltipFactory, Options gameOptions, int x, int y, int width,
         Consumer<T> changeCallback) {
         return option -> CycleButton.<T>builder(option.toString)
-            .values(this.getValues())
-            .tooltip(tooltipFactory)
-            .initially(option.get())
-            .omitKeyText()
-            .build(x, y, width, 20, option.caption, (button, value) -> {
+            .withValues(this.valueListSupplier())
+            .withTooltip(tooltipFactory)
+            .withInitialValue(option.get())
+            .displayOnlyValue()
+            .create(x, y, width, 20, option.caption, (button, value) -> {
                 this.valueSetter().set(option, value);
-                gameOptions.write();
+                gameOptions.save();
                 changeCallback.accept(value);
             });
     }

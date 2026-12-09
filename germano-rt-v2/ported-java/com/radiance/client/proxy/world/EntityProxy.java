@@ -908,7 +908,7 @@ public class EntityProxy {
             return false;
         }
         String content = layer instanceof RenderType.CompositeRenderType composite
-            && composite.phases.depthTest.depthFunctionName.equals("always")
+            && composite.state.depthTestState.functionName.equals("always")
             ? "/world_overlay/through" : "/world_overlay/default";
         worldRenderCapture.add(new EntityRenderLayer(layer, mesh, null, false, content));
         return true;
@@ -1561,7 +1561,7 @@ public class EntityProxy {
 
     private static ResourceLocation getTextureId(RenderType renderLayer) {
         if (renderLayer instanceof RenderType.CompositeRenderType multiPhase) {
-            return multiPhase.phases.texture.getId()
+            return multiPhase.state.textureState.cutoutTexture()
                 .orElse(MissingTextureAtlasSprite.getLocation());
         }
         return MissingTextureAtlasSprite.getLocation();

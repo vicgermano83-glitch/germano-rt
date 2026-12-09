@@ -147,8 +147,8 @@ public class VideoOptionsScreenMixins extends GameOptionsScreenMixins {
         OptionInstance<Integer> frameGenerationMethod = new OptionInstance<>(
             Options.FRAME_GENERATION_METHOD_KEY,
             OptionInstance.noTooltip(),
-            (optionText, value) -> getGenericValueText(optionText,
-                Text.translatable(Options.frameGenerationModeTranslationKey(value))),
+            (optionText, value) -> genericValueLabel(optionText,
+                Component.translatable(Options.frameGenerationModeTranslationKey(value))),
             valuesOf(frameGenerationModes),
             Options.frameGenerationMode,
             value -> {
@@ -163,8 +163,8 @@ public class VideoOptionsScreenMixins extends GameOptionsScreenMixins {
             new OptionInstance<>(
                 Options.FRAME_GENERATION_MULTIPLIER_KEY,
                 OptionInstance.noTooltip(),
-                (optionText, value) -> getGenericValueText(optionText,
-                    Text.literal(value + "x")),
+                (optionText, value) -> genericValueLabel(optionText,
+                    Component.literal(value + "x")),
                 valuesOf(frameGenerationMultipliers),
                 Options.frameGenerationMultiplier,
                 value -> Options.setFrameGenerationMultiplier(value, true));
@@ -222,8 +222,8 @@ public class VideoOptionsScreenMixins extends GameOptionsScreenMixins {
             BOOLEAN_NO_KEY,
             false,
             value -> {
-                MinecraftClient.getInstance()
-                    .setScreen(new RenderPipelineScreen((VideoOptionsScreen) (Object) this));
+                Minecraft.getInstance()
+                    .setScreen(new RenderPipelineScreen((VideoSettingsScreen) (Object) this));
             });
 
 

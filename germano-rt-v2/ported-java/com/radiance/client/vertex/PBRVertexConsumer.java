@@ -247,7 +247,7 @@ public class PBRVertexConsumer implements VertexConsumer {
             return ALPHA_MODE_CUTOUT;
         }
 
-        if (RenderStateShard.NO_TRANSPARENCY.equals(multiPhase.phases.transparency)) {
+        if (RenderStateShard.NO_TRANSPARENCY.equals(multiPhase.state.transparencyState)) {
             return ALPHA_MODE_CUTOUT;
         }
 

@@ -291,9 +291,9 @@ public abstract class WorldRendererMixins {
 
         float rainGradient = this.level.getRainLevel(tickDelta);
 
-        int sunTextureID = textureManager.getTexture(SkyRenderer.SUN_LOCATION).getGlId();
+        int sunTextureID = textureManager.getTexture(SkyRenderer.SUN_LOCATION).getId();
 
-        int moonTextureID = textureManager.getTexture(SkyRenderer.MOON_LOCATION).getGlId();
+        int moonTextureID = textureManager.getTexture(SkyRenderer.MOON_LOCATION).getId();
 
         BufferProxy.updateSkyUniform(ARGB.redFloat(baseColor),
             ARGB.greenFloat(baseColor), ARGB.blueFloat(baseColor),

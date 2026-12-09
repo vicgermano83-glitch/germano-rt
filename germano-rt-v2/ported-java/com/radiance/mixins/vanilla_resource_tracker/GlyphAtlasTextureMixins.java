@@ -28,7 +28,7 @@ public abstract class GlyphAtlasTextureMixins extends AbstractTextureMixins impl
         if (glyph.isColored() != this.colored) {
             return null;
         }
-        FontTexture.Node slot = this.root.findSlotFor(glyph);
+        FontTexture.Node slot = this.root.insert(glyph);
         if (slot != null) {
             this.bindTexture();
             glyph.upload(this.getGlId(), slot.x, slot.y);

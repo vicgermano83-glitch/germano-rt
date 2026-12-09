@@ -169,24 +169,24 @@ public class Constants {
 
             if (multiPhase.sortOnUpload()) {
 
-                if (RenderStateShard.NO_TRANSPARENCY.equals(multiPhase.phases.transparency)) {
+                if (RenderStateShard.NO_TRANSPARENCY.equals(multiPhase.state.transparencyState)) {
                     return WORLD_TRANSPARENT;
                 } else if (RenderStateShard.ADDITIVE_TRANSPARENCY.equals(
-                    multiPhase.phases.transparency)) {
+                    multiPhase.state.transparencyState)) {
                     return WORLD_TRANSPARENT;
                 } else if (RenderStateShard.LIGHTNING_TRANSPARENCY.equals(
-                    multiPhase.phases.transparency)) {
+                    multiPhase.state.transparencyState)) {
                     return WORLD_TRANSPARENT;
-                } else if (RenderStateShard.GLINT_TRANSPARENCY.equals(multiPhase.phases.transparency)) {
+                } else if (RenderStateShard.GLINT_TRANSPARENCY.equals(multiPhase.state.transparencyState)) {
                     return WORLD_TRANSPARENT;
                 } else if (RenderStateShard.CRUMBLING_TRANSPARENCY.equals(
-                    multiPhase.phases.transparency)) {
+                    multiPhase.state.transparencyState)) {
                     return WORLD_TRANSPARENT;
                 } else if (RenderStateShard.OVERLAY_TRANSPARENCY.equals(
-                    multiPhase.phases.transparency)) {
+                    multiPhase.state.transparencyState)) {
                     return WORLD_TRANSPARENT;
                 } else if (RenderStateShard.TRANSLUCENT_TRANSPARENCY.equals(
-                    multiPhase.phases.transparency)) {
+                    multiPhase.state.transparencyState)) {
                     return WORLD_TRANSPARENT;
                 } else {
                     throw new IllegalArgumentException("Invalid render layer " + multiPhase);

@@ -99,11 +99,11 @@ public class CloudRendererMixins {
             float g = f + 4.0F;
             CloudRenderer.RelativeCameraPos viewMode;
             if (g < 0.0F) {
-                viewMode = CloudRenderer.ViewMode.ABOVE_CLOUDS;
+                viewMode = CloudRenderer.RelativeCameraPos.ABOVE_CLOUDS;
             } else if (f > 0.0F) {
-                viewMode = CloudRenderer.ViewMode.BELOW_CLOUDS;
+                viewMode = CloudRenderer.RelativeCameraPos.BELOW_CLOUDS;
             } else {
-                viewMode = CloudRenderer.ViewMode.INSIDE_CLOUDS;
+                viewMode = CloudRenderer.RelativeCameraPos.INSIDE_CLOUDS;
             }
 
             double d = cameraPos.x + ticks * 0.030000001F;
@@ -271,7 +271,7 @@ public class CloudRendererMixins {
         float j = z * 12.0F;
         float k = j + 12.0F;
 
-        if (viewMode != CloudRenderer.ViewMode.BELOW_CLOUDS) {
+        if (viewMode != CloudRenderer.RelativeCameraPos.BELOW_CLOUDS) {
             builder.addVertex(f, 4.0F, j)
                 .setNormal(0.0F, 1.0F, 0.0F)
                 .setColor(topColor);
@@ -286,7 +286,7 @@ public class CloudRendererMixins {
                 .setColor(topColor);
         }
 
-        if (viewMode != CloudRenderer.ViewMode.ABOVE_CLOUDS) {
+        if (viewMode != CloudRenderer.RelativeCameraPos.ABOVE_CLOUDS) {
             builder.addVertex(g, 0.0F, j)
                 .setNormal(0.0F, -1.0F, 0.0F)
                 .setColor(bottomColor);
