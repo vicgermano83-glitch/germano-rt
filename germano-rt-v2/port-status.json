@@ -5,6 +5,10 @@
     "java_compile": false,
     "block_tint_api_adapter_compiles": true,
     "block_tint_renderer_integration": false,
+    "native_image_format_adapter_compiles": true,
+    "legacy_texture_util_mixin_disabled": true,
+    "renderpearl_texture_lifecycle_integrated": false,
+    "texture_upload_bridge": false,
     "render_extraction_bridge": false,
     "rendering_api_ported": false,
     "mixins_verified": false,
@@ -13,5 +17,14 @@
     "runtime_smoke_test": false
   },
   "artifact_available": false,
-  "note": "183 Java sources and 66 access rules are name-migrated. The standalone BlockTintSource/emission adapter overrides compile in the current probe, but the legacy block mesh mixin and the broader 26.3 rendering port remain incomplete. compileJava still fails (500 diagnostics captured). No distributable JAR or native DLL is available."
+  "latest_compile_probe": {
+    "workflow_run": 48428994415,
+    "conclusion": "failure",
+    "max_diagnostics": 500,
+    "texture_proxy_errors": 0,
+    "texture_tracker_errors": 0,
+    "vulkan_constants_errors": 0,
+    "legacy_texture_util_mixin_registered": false
+  },
+  "note": "183 Java sources and 66 access rules are name-migrated. The BlockTintSource adapter and NativeImage.Format conversion sources currently produce no javac diagnostics, but compileJava still fails on the broader Minecraft 26.3 renderer API migration. TextureUtil.prepareImage no longer exists; the legacy texture hook has been disabled. RenderPearl GpuTexture/GpuDevice lifecycle, upload bridge, JNI, native DLL and runtime checks remain incomplete. No distributable JAR or native DLL is available."
 }
