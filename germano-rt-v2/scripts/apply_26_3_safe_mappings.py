@@ -43,6 +43,62 @@ def main() -> int:
         print("No ResourceLocation references found; refusing a silent no-op.", file=sys.stderr)
         return 1
 
+    # OptionEnum was removed from the current client API. These Radiance enums
+    # keep their helper methods for source compatibility, but no longer
+    # implement the removed vanilla interface.
+    enum_files = (
+        "DLSSMode.java",
+        "DenoiserMode.java",
+        "UpscalerQuality.java",
+        "UpscalerType.java",
+    )
+    enum_changes = 0
+    option_dir = root / "com" / "radiance" / "client" / "option"
+    for enum_name in enum_files:
+        enum_path = option_dir / enum_name
+        if not enum_path.is_file():
+            print(f"Expected option enum is missing: {enum_path}", file=sys.stderr)
+            return 2
+        enum_source = enum_path.read_text(encoding="utf-8")
+        transformations = (
+            ("import net.minecraft.util.OptionEnum;\\n", ""),
+            ("implements OptionEnum, StringRepresentable", "implements StringRepresentable"),
+            ("    @Override\\n    public int getId()", "    public int getId()"),
+            ("    @Override\\n    public String getKey()", "    public String getKey()"),
+        )
+        for old, new in transformations:
+            if enum_source.count(old) != 1:
+                print(
+                    f"Unexpected OptionEnum source shape in {enum_path}: expected one {old!r}",
+                    file=sys.stderr,
+                )
+                return 1
+            enum_source = enum_source.replace(old, new, 1)
+            enum_changes += 1
+        enum_path.write_text(enum_source, encoding="utf-8")
+
+    # Minecraft screen management moved from Minecraft.setScreen to Gui.setScreen.
+    settings_screen = root / "com" / "radiance" / "client" / "gui" / "ShaderPackSettingsScreen.java"
+    if not settings_screen.is_file():
+        print(f"Expected settings screen is missing: {settings_screen}", file=sys.stderr)
+        return 2
+    screen_source = settings_screen.read_text(encoding="utf-8")
+    old_screen_call = "Minecraft.getInstance().setScreen(parent);"
+    new_screen_call = "Minecraft.getInstance().gui.setScreen(parent);"
+    if screen_source.count(old_screen_call) == 1:
+        screen_source = screen_source.replace(old_screen_call, new_screen_call, 1)
+        settings_screen.write_text(screen_source, encoding="utf-8")
+    elif screen_source.count(new_screen_call) != 1:
+        print("Unexpected ShaderPackSettingsScreen screen-navigation call.", file=sys.stderr)
+        return 1
+
+    print(
+        "Removed obsolete OptionEnum linkage from four option enums "
+        f"({enum_changes} verified source transformations); kept their helper methods."
+    )
+    print("Migrated ShaderPackSettingsScreen to Minecraft.gui.setScreen.")
+
+
     print(
         "Applied verified 26.3 rename: "
         f"ResourceLocation -> Identifier ({replacements} references in {files_changed} Java files)."
