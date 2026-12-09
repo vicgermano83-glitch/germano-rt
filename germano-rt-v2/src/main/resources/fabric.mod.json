@@ -16,7 +16,7 @@
     "main": ["com.radiance.Radiance"]
   },
   "mixins": ["radiance.mixins.json"],
-  "accessWidener": "radiance.accesswidener",
+  "accessWidener": "germano_rtx.classtweaker",
   "depends": {
     "fabricloader": ">=${loader_version}",
     "minecraft": "~${minecraft_version}",
