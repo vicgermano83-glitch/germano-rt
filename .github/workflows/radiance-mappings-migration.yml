@@ -93,6 +93,7 @@ jobs:
           cp germano-rt-v2/src/porting-overrides/IBlockColorsExt.java germano-rt-v2/ported-java/com/radiance/mixin_related/extensions/vulkan_render_integration/IBlockColorsExt.java
           cp germano-rt-v2/src/porting-overrides/BlockColorsMixins.java germano-rt-v2/ported-java/com/radiance/mixins/vulkan_render_integration/BlockColorsMixins.java
           test -s germano-rt-v2/ported-java/com/radiance/mixins/vulkan_render_integration/BlockColorsMixins.java
+          cp germano-rt-v2/src/porting-overrides/MipmapUtil.java germano-rt-v2/ported-java/com/radiance/client/texture/MipmapUtil.java
 
       - name: Apply 26.3 native image format overrides
         run: |
