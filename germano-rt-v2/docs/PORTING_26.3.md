@@ -32,6 +32,35 @@ The first compiler probe exposed several groups of incompatible old APIs:
 Fabric's rendering guide explains the move toward render pipelines and render states, including preparing one frame while another is being drawn. That is why legacy immediate-mode mixins cannot be ported by just changing package names:
 https://docs.fabricmc.net/develop/rendering/basic-concepts
 
+
+## Latest compile probe: block tint adapter
+
+The CI run for the block-tint override set completed the mapping and override stages, then failed at `compileJava` as expected. Javac was configured to capture up to 500 errors. In the resulting log:
+
+- `BlockColorEmissionProvider.java`: 0 reported compiler errors.
+- `IBlockColorsExt.java`: 0 reported compiler errors.
+- `BlockColorsMixins.java`: 0 reported compiler errors.
+- `BlockModelRendererMixins.java`: still reports errors against the removed `BakedQuad` / old block mesh submission signatures.
+
+This proves only that the small tint/emission adapter source files type-check against the current 26.3 compile classpath. It does not prove the mixin applies at runtime, does not validate injection targets, and does not yet connect the emission value to submitted block geometry.
+
+The adapter now targets `BlockTintSource` and `BlockColors.getTintSources(BlockState)`. Tint sources are selected by tint index and may optionally implement `BlockColorEmissionProvider` to expose a Radiance emission value.
+
+## 26.3 render lifecycle bridge
+
+The old Radiance path was built around a large `LevelRenderer` injection and immediate vertex buffers. The 26.3 Fabric rendering lifecycle offers a more appropriate integration boundary:
+
+1. **Extraction:** use `LevelExtractionEvents.END_EXTRACTION` to snapshot only the minimal immutable data required by the native renderer. Do not retain live `ClientLevel` or other thread-unsafe game objects past extraction.
+2. **Terrain:** evaluate the level-terrain render context and the terrain drawing events separately from entity submit nodes.
+3. **Feature submission:** `LevelRenderEvents.COLLECT_SUBMITS` runs after vanilla entity, block-entity, and particle submit nodes have been collected and before those nodes are drawn. This is the point to investigate for an interoperable custom-submit integration; it is not a replacement for extracting the original scene data.
+4. **Pass sequencing:** use the documented drawing events (`START_MAIN`, `AFTER_OPAQUE_TERRAIN`, `AFTER_SOLID_FEATURES`, `AFTER_TRANSLUCENT_FEATURES`, `BEFORE_TRANSLUCENT_TERRAIN`, `AFTER_TRANSLUCENT_TERRAIN`, and `END_MAIN`) to preserve frame ordering.
+5. **Invalidation:** clear frame/chunk caches when Fabric signals render-state invalidation after renderer/resource changes.
+
+Fabric's Event Index documents the extraction and drawing boundaries and the order of the submit-node event:
+https://wiki.fabricmc.net/tutorial:event_index
+
+Before implementing listeners, verify the exact generic callback signatures against the Fabric API version pinned in `gradle.properties`. The Event Index is useful for lifecycle ordering but is not a substitute for checking the versioned API source and method signatures.
+
 ## Recommended implementation order
 
 1. Define a 26.3 frame bridge that captures world, entity, particle, and UI render state without relying on the old immediate-mode buffer provider.
