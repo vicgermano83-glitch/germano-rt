@@ -11,6 +11,10 @@ on:
       - 'germano-rt-v2/src/porting-overrides/**'
   workflow_dispatch:
 
+concurrency:
+  group: germano-rt-port-migration-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -38,21 +42,33 @@ jobs:
             --input "../upstream/Radiance/src/main/java" \
             --output "../ported-java"
 
+      - name: Migrate access widener to official class tweaker
+        working-directory: germano-rt-v2/mapping-migration
+        run: |
+          cp ../upstream/Radiance/src/main/resources/radiance.accesswidener radiance.accesswidener
+          ../gradlew migrateClassTweakerMappings \
+            --mappings "net.minecraft:mappings:1.21.4" \
+            --input radiance.accesswidener \
+            --output germano_rtx.classtweaker
+          head -n 1 germano_rtx.classtweaker | grep -Fx "classTweaker v1 official"
+          mkdir -p ../src/main/resources
+          cp germano_rtx.classtweaker ../src/main/resources/germano_rtx.classtweaker
+
       - name: Apply Germano RTX 26.3 source overrides
         run: |
           cp germano-rt-v2/src/porting-overrides/ModSupport.java \
             germano-rt-v2/ported-java/com/radiance/client/mod_support/ModSupport.java
           test -s germano-rt-v2/ported-java/com/radiance/client/mod_support/ModSupport.java
 
-      - name: Commit migrated source snapshot
+      - name: Commit migrated source snapshot and class tweaker
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add germano-rt-v2/ported-java
+          git add germano-rt-v2/ported-java germano-rt-v2/src/main/resources/germano_rtx.classtweaker
           if git diff --cached --quiet; then
-            echo "Migrated source snapshot is already up to date."
+            echo "Migrated sources and class tweaker are already up to date."
           else
-            git commit -m "Add generated Mojang-mapped Radiance source snapshot"
+            git commit -m "Migrate Radiance sources and class tweaker for 26.3"
             git push origin HEAD:germano-rt-radiance-port
           fi
 
@@ -71,6 +87,7 @@ jobs:
           name: germano-rt-26.3-compile-probe
           path: |
             germano-rt-v2/ported-java/
+            germano-rt-v2/src/main/resources/germano_rtx.classtweaker
             germano-rt-v2/compile-26.3.log
           if-no-files-found: warn
           retention-days: 7
