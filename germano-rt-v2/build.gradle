@@ -165,7 +165,6 @@ sourceSets {
             def migratedJavaDir = file("ported-java")
             srcDir(migratedJavaDir.exists() ? migratedJavaDir : file("upstream/Radiance/src/main/java"))
             exclude "com/radiance/client/mod_support/distant_horizons/**"
-            exclude "com/radiance/client/mod_support/ModSupport.java"
             exclude "com/radiance/mixins/mod_support/distant_horizons/**"
             srcDir(generatedProfilerSourceDir)
             srcDir(generatedUiBackendSourceDir)
@@ -283,6 +282,10 @@ repositories {
     maven {
         name = "Mojang"
         url = "https://libraries.minecraft.net/"
+    }
+    maven {
+        name = "Google Maven Central mirror"
+        url = "https://maven-central.storage-download.googleapis.com/maven2/"
     }
     maven { url = "https://api.modrinth.com/maven" }
     mavenCentral()
