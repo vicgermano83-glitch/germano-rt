@@ -257,7 +257,7 @@ tasks.register("verifyNativeUiBackendVariant") {
 }
 
 loom {
-    accessWidenerPath = file("upstream/Radiance/src/main/resources/radiance.accesswidener")
+    accessWidenerPath = file("src/main/resources/germano_rtx.classtweaker")
     runs {
         client {
             runDir "run"
@@ -336,6 +336,7 @@ processResources {
         exclude "**/*.zip.txt"
         exclude "fabric.mod.json"
         exclude "radiance.mixins.json"
+        exclude "radiance.accesswidener"
     }
     inputs.property "version", project.version
     inputs.property "minecraft_version", project.minecraft_version
