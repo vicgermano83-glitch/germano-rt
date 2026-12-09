@@ -45,6 +45,23 @@ if ($LASTEXITCODE -ne 0) {
     throw "A migração do class tweaker falhou com código $LASTEXITCODE."
 }
 $Header = (Get-Content -Path $ConvertedTweaker -TotalCount 1).Trim()
+if ($Header -eq "classTweaker v1 named") {
+    # Loom maps the entries to the requested Mojang names, but currently
+    # leaves the generated header as "named". Minecraft 26.1+ uses "official".
+    $TweakerText = [System.IO.File]::ReadAllText($ConvertedTweaker)
+    $TweakerText = [System.Text.RegularExpressions.Regex]::Replace(
+        $TweakerText,
+        '^classTweaker v1 named(?=\r?$)',
+        'classTweaker v1 official',
+        [System.Text.RegularExpressions.RegexOptions]::Multiline
+    )
+    [System.IO.File]::WriteAllText(
+        $ConvertedTweaker,
+        $TweakerText,
+        [System.Text.UTF8Encoding]::new($false)
+    )
+    $Header = (Get-Content -Path $ConvertedTweaker -TotalCount 1).Trim()
+}
 if ($Header -ne "classTweaker v1 official") {
     throw "Cabeçalho de class tweaker inesperado: '$Header'. Esperado: 'classTweaker v1 official'."
 }
