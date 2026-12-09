@@ -7,8 +7,9 @@ on:
     paths:
       - '.github/workflows/radiance-mappings-migration.yml'
       - 'germano-rt-v2/mapping-migration/**'
-      - 'germano-rt-v2/scripts/Run-MappingMigration.ps1'
+      - 'germano-rt-v2/scripts/**'
       - 'germano-rt-v2/src/porting-overrides/**'
+      - 'germano-rt-v2/docs/**'
   workflow_dispatch:
 
 concurrency:
@@ -85,6 +86,10 @@ jobs:
             germano-rt-v2/ported-java/com/radiance/client/mod_support/ModSupport.java
           test -s germano-rt-v2/ported-java/com/radiance/client/mod_support/ModSupport.java
 
+      - name: Apply verified 26.3 symbol renames
+        run: |
+          python3 germano-rt-v2/scripts/apply_26_3_safe_mappings.py germano-rt-v2/ported-java
+
       - name: Commit migrated source snapshot and class tweaker
         run: |
           git config user.name "github-actions[bot]"
@@ -99,7 +104,6 @@ jobs:
 
       - name: Probe compile against Minecraft 26.3
         id: compile_probe
-        continue-on-error: true
         working-directory: germano-rt-v2
         run: |
           set -o pipefail
