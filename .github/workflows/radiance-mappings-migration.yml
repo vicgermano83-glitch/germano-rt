@@ -8,6 +8,7 @@ on:
       - '.github/workflows/radiance-mappings-migration.yml'
       - 'germano-rt-v2/mapping-migration/**'
       - 'germano-rt-v2/scripts/Run-MappingMigration.ps1'
+      - 'germano-rt-v2/src/porting-overrides/**'
   workflow_dispatch:
 
 permissions:
@@ -36,6 +37,12 @@ jobs:
             --mappings "net.minecraft:mappings:1.21.4" \
             --input "../upstream/Radiance/src/main/java" \
             --output "../ported-java"
+
+      - name: Apply Germano RTX 26.3 source overrides
+        run: |
+          cp germano-rt-v2/src/porting-overrides/ModSupport.java \
+            germano-rt-v2/ported-java/com/radiance/client/mod_support/ModSupport.java
+          test -s germano-rt-v2/ported-java/com/radiance/client/mod_support/ModSupport.java
 
       - name: Commit migrated source snapshot
         run: |
