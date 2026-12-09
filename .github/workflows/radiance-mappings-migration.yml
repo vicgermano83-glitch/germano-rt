@@ -1,4 +1,4 @@
-name: Radiance mappings migration
+name: Radiance mappings migration and 26.3 compile probe
 
 on:
   push:
@@ -11,10 +11,10 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  migrate:
+  migrate-and-probe:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -37,10 +37,33 @@ jobs:
             --input "../upstream/Radiance/src/main/java" \
             --output "../ported-java"
 
-      - name: Upload migrated sources for review
+      - name: Commit migrated source snapshot
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add germano-rt-v2/ported-java
+          if git diff --cached --quiet; then
+            echo "Migrated source snapshot is already up to date."
+          else
+            git commit -m "Add generated Mojang-mapped Radiance source snapshot"
+            git push origin HEAD:germano-rt-radiance-port
+          fi
+
+      - name: Probe compile against Minecraft 26.3
+        id: compile_probe
+        continue-on-error: true
+        working-directory: germano-rt-v2
+        run: |
+          set -o pipefail
+          ./gradlew compileJava --stacktrace 2>&1 | tee compile-26.3.log
+
+      - name: Upload migrated sources and compile diagnostics
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: radiance-mojang-mappings-1.21.4
-          path: germano-rt-v2/ported-java/
-          if-no-files-found: error
+          name: germano-rt-26.3-compile-probe
+          path: |
+            germano-rt-v2/ported-java/
+            germano-rt-v2/compile-26.3.log
+          if-no-files-found: warn
           retention-days: 7
