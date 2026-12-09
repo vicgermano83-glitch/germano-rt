@@ -1,0 +1,46 @@
+name: Radiance mappings migration
+
+on:
+  push:
+    branches:
+      - germano-rt-radiance-port
+    paths:
+      - '.github/workflows/radiance-mappings-migration.yml'
+      - 'germano-rt-v2/mapping-migration/**'
+      - 'germano-rt-v2/scripts/Run-MappingMigration.ps1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Initialize Radiance source submodule
+        run: git submodule update --init --depth 1 -- germano-rt-v2/upstream/Radiance
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Migrate Yarn sources to Mojang mappings
+        working-directory: germano-rt-v2/mapping-migration
+        run: |
+          ../gradlew migrateMappings \
+            --mappings "net.minecraft:mappings:1.21.4" \
+            --input "../upstream/Radiance/src/main/java" \
+            --output "../ported-java"
+
+      - name: Upload migrated sources for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: radiance-mojang-mappings-1.21.4
+          path: germano-rt-v2/ported-java/
+          if-no-files-found: error
+          retention-days: 7
