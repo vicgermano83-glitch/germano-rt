@@ -1,21 +1,23 @@
 package com.radiance.client.texture;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import net.minecraft.Util;
 import net.minecraft.util.ARGB;
 
 public class MipmapUtil {
 
     private static final float CUTOUT_ALPHA_COVERAGE_THRESHOLD = 0.5F;
-    private static final float[] COLOR_FRACTIONS = Util.make(new float[256], list -> {
-        for (int i = 0; i < list.length; i++) {
-            list[i] = (float) Math.pow(i / 255.0F, 2.2);
-        }
-    });
+    private static final float[] COLOR_FRACTIONS = createColorFractions();
 
     private MipmapUtil() {
     }
 
+    private static float[] createColorFractions() {
+        float[] fractions = new float[256];
+        for (int i = 0; i < fractions.length; i++) {
+            fractions[i] = (float) Math.pow(i / 255.0F, 2.2);
+        }
+        return fractions;
+    }
 
     public static NativeImage getSpecificMipmapLevelImage(NativeImage original, int targetLevel) {
         if (targetLevel == 0) {
@@ -27,20 +29,17 @@ public class MipmapUtil {
 
         NativeImage currentSource = original;
         boolean bl = hasAlpha(original);
-
         boolean close = false;
 
         for (int i = 1; i <= targetLevel; i++) {
             int newWidth = currentSource.getWidth() >> 1;
             int newHeight = currentSource.getHeight() >> 1;
-
             if (newWidth == 0 || newHeight == 0) {
                 break;
             }
 
             NativeImage nextLevel = new NativeImage(currentSource.format(), newWidth, newHeight,
                 false);
-
             for (int x = 0; x < newWidth; x++) {
                 for (int y = 0; y < newHeight; y++) {
                     nextLevel.setPixel(x, y, blend(currentSource.getPixel(x * 2, y * 2),
@@ -53,11 +52,9 @@ public class MipmapUtil {
             if (close) {
                 currentSource.close();
             }
-
             currentSource = nextLevel;
             close = true;
         }
-
         return currentSource;
     }
 
@@ -79,7 +76,6 @@ public class MipmapUtil {
             NativeImage previous = levels[level - 1];
             NativeImage next = new NativeImage(previous.format(), previous.getWidth() >> 1,
                 previous.getHeight() >> 1, false);
-
             for (int x = 0; x < next.getWidth(); x++) {
                 for (int y = 0; y < next.getHeight(); y++) {
                     next.setPixel(x, y, blend(previous.getPixel(x * 2, y * 2),
@@ -88,77 +84,67 @@ public class MipmapUtil {
                         previous.getPixel(x * 2 + 1, y * 2 + 1), hasAlpha));
                 }
             }
-
             levels[level] = next;
         }
-
         return levels;
     }
 
     public static NativeImage[] getMipmapLevelsImages(NativeImage[] originals, int mipmap) {
         if (mipmap + 1 <= originals.length) {
             return originals;
-        } else {
-            NativeImage[] nativeImages = new NativeImage[mipmap + 1];
-            nativeImages[0] = originals[0];
-            boolean bl = hasAlpha(nativeImages[0]);
-
-            for (int i = 1; i <= mipmap; i++) {
-                if (i < originals.length) {
-                    nativeImages[i] = originals[i];
-                } else {
-                    NativeImage nativeImage = nativeImages[i - 1];
-                    NativeImage nativeImage2 = new NativeImage(nativeImage.getWidth() >> 1,
-                        nativeImage.getHeight() >> 1, false);
-                    int j = nativeImage2.getWidth();
-                    int k = nativeImage2.getHeight();
-
-                    for (int l = 0; l < j; l++) {
-                        for (int m = 0; m < k; m++) {
-                            nativeImage2.setPixel(l, m,
-                                blend(nativeImage.getPixel(l * 2, m * 2),
-                                    nativeImage.getPixel(l * 2 + 1, m * 2),
-                                    nativeImage.getPixel(l * 2, m * 2 + 1),
-                                    nativeImage.getPixel(l * 2 + 1, m * 2 + 1), bl));
-                        }
-                    }
-
-                    nativeImages[i] = nativeImage2;
-                }
-            }
-
-            return nativeImages;
         }
+
+        NativeImage[] nativeImages = new NativeImage[mipmap + 1];
+        nativeImages[0] = originals[0];
+        boolean bl = hasAlpha(nativeImages[0]);
+
+        for (int i = 1; i <= mipmap; i++) {
+            if (i < originals.length) {
+                nativeImages[i] = originals[i];
+            } else {
+                NativeImage nativeImage = nativeImages[i - 1];
+                NativeImage nativeImage2 = new NativeImage(nativeImage.getWidth() >> 1,
+                    nativeImage.getHeight() >> 1, false);
+                for (int x = 0; x < nativeImage2.getWidth(); x++) {
+                    for (int y = 0; y < nativeImage2.getHeight(); y++) {
+                        nativeImage2.setPixel(x, y,
+                            blend(nativeImage.getPixel(x * 2, y * 2),
+                                nativeImage.getPixel(x * 2 + 1, y * 2),
+                                nativeImage.getPixel(x * 2, y * 2 + 1),
+                                nativeImage.getPixel(x * 2 + 1, y * 2 + 1), bl));
+                    }
+                }
+                nativeImages[i] = nativeImage2;
+            }
+        }
+        return nativeImages;
     }
 
     public static boolean hasAlpha(NativeImage image) {
-        for (int i = 0; i < image.getWidth(); i++) {
-            for (int j = 0; j < image.getHeight(); j++) {
-                if (ARGB.alpha(image.getPixel(i, j)) == 0) {
+        for (int x = 0; x < image.getWidth(); x++) {
+            for (int y = 0; y < image.getHeight(); y++) {
+                if (ARGB.alpha(image.getPixel(x, y)) == 0) {
                     return true;
                 }
             }
         }
-
         return false;
     }
 
     public static int blend(int one, int two, int three, int four, boolean checkAlpha) {
-        float a1 = getColorFraction(one >> 24), r1 = getColorFraction(
-            one >> 16), g1 = getColorFraction(one >> 8), b1 = getColorFraction(one >> 0);
-        float a2 = getColorFraction(two >> 24), r2 = getColorFraction(
-            two >> 16), g2 = getColorFraction(two >> 8), b2 = getColorFraction(two >> 0);
-        float a3 = getColorFraction(three >> 24), r3 = getColorFraction(
-            three >> 16), g3 = getColorFraction(three >> 8), b3 = getColorFraction(three >> 0);
-        float a4 = getColorFraction(four >> 24), r4 = getColorFraction(
-            four >> 16), g4 = getColorFraction(four >> 8), b4 = getColorFraction(four >> 0);
+        float a1 = getColorFraction(one >> 24), r1 = getColorFraction(one >> 16),
+            g1 = getColorFraction(one >> 8), b1 = getColorFraction(one);
+        float a2 = getColorFraction(two >> 24), r2 = getColorFraction(two >> 16),
+            g2 = getColorFraction(two >> 8), b2 = getColorFraction(two);
+        float a3 = getColorFraction(three >> 24), r3 = getColorFraction(three >> 16),
+            g3 = getColorFraction(three >> 8), b3 = getColorFraction(three);
+        float a4 = getColorFraction(four >> 24), r4 = getColorFraction(four >> 16),
+            g4 = getColorFraction(four >> 8), b4 = getColorFraction(four);
 
         float totalAlpha = a1 + a2 + a3 + a4;
         float outA, outR, outG, outB;
-
         if (totalAlpha > 0) {
             outA = totalAlpha / 4.0F;
-
             outR = (r1 * a1 + r2 * a2 + r3 * a3 + r4 * a4) / totalAlpha;
             outG = (g1 * a1 + g2 * a2 + g3 * a3 + g4 * a4) / totalAlpha;
             outB = (b1 * a1 + b2 * a2 + b3 * a3 + b4 * a4) / totalAlpha;
@@ -178,7 +164,6 @@ public class MipmapUtil {
                     + ARGB.alpha(four)) / (4.0F * 255.0F);
             resA = alphaCoverage >= CUTOUT_ALPHA_COVERAGE_THRESHOLD ? 255 : 0;
         }
-
         return ARGB.color(resA, resR, resG, resB);
     }
 
@@ -187,7 +172,7 @@ public class MipmapUtil {
         float g = getColorFraction(two >> bits);
         float h = getColorFraction(three >> bits);
         float i = getColorFraction(four >> bits);
-        float j = (float) ((float) Math.pow((f + g + h + i) * 0.25, 0.45454545454545453));
+        float j = (float) Math.pow((f + g + h + i) * 0.25, 0.45454545454545453);
         return (int) (j * 255.0);
     }
 
