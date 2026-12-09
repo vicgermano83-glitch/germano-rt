@@ -45,15 +45,17 @@ if ($LASTEXITCODE -ne 0) {
     throw "A migração do class tweaker falhou com código $LASTEXITCODE."
 }
 $Header = (Get-Content -Path $ConvertedTweaker -TotalCount 1).Trim()
-if ($Header -eq "classTweaker v1 named") {
-    # Loom maps the entries to the requested Mojang names, but currently
-    # leaves the generated header as "named". Minecraft 26.1+ uses "official".
+$NormalizedHeader = [System.Text.RegularExpressions.Regex]::Replace($Header, '\s+', ' ').Trim()
+if ($NormalizedHeader -eq "accessWidener v2 named") {
+    # Loom remaps the entries to Mojang names but preserves the legacy AW v2 format.
+    # These rules are accessible class/method/field entries, whose syntax is
+    # identical in Class Tweaker v1; convert the complete header after remapping.
     $TweakerText = [System.IO.File]::ReadAllText($ConvertedTweaker)
+    $NewHeader = 'classTweaker' + [char]9 + 'v1' + [char]9 + 'official'
     $TweakerText = [System.Text.RegularExpressions.Regex]::Replace(
         $TweakerText,
-        '^classTweaker v1 named(?=\r?$)',
-        'classTweaker v1 official',
-        [System.Text.RegularExpressions.RegexOptions]::Multiline
+        '\AaccessWidener[\t ]+v2[\t ]+named(?=\r?$)',
+        $NewHeader
     )
     [System.IO.File]::WriteAllText(
         $ConvertedTweaker,
@@ -61,9 +63,16 @@ if ($Header -eq "classTweaker v1 named") {
         [System.Text.UTF8Encoding]::new($false)
     )
     $Header = (Get-Content -Path $ConvertedTweaker -TotalCount 1).Trim()
+    $NormalizedHeader = [System.Text.RegularExpressions.Regex]::Replace($Header, '\s+', ' ').Trim()
 }
-if ($Header -ne "classTweaker v1 official") {
+if ($NormalizedHeader -ne "classTweaker v1 official") {
     throw "Cabeçalho de class tweaker inesperado: '$Header'. Esperado: 'classTweaker v1 official'."
+}
+$TweakerLines = @(Get-Content -Path $ConvertedTweaker | Select-Object -Skip 1)
+foreach ($Line in $TweakerLines) {
+    if (-not [string]::IsNullOrWhiteSpace($Line) -and $Line -notmatch '^\s*accessible\s+(class|method|field)\s+') {
+        throw "Diretiva não validada na conversão do class tweaker: '$Line'."
+    }
 }
 $ResourceTweaker = Join-Path $ProjectRoot "src/main/resources/germano_rtx.classtweaker"
 Copy-Item -LiteralPath $ConvertedTweaker -Destination $ResourceTweaker -Force
