@@ -8,11 +8,19 @@
     "world_renderer": "vulkan",
     "ui_backend": "opengl"
   },
+  "toolchain": {
+    "java": "25",
+    "gradle": "9.8.2",
+    "loom_plugin": "net.fabricmc.fabric-loom",
+    "loom_version": "1.19-SNAPSHOT",
+    "loader_version": "0.20.1",
+    "fabric_api_version": "0.169.0+26.3"
+  },
   "upstream_pins": {
     "radiance": {
       "repository": "https://github.com/Minecraft-Radiance/Radiance.git",
       "commit": "948b29a35328ee812b9aa566fc8de2789100291a",
-      "minecraft_version": "1.21.4"
+      "source_minecraft_version": "1.21.4"
     },
     "mcvr": {
       "repository": "https://github.com/Minecraft-Radiance/MCVR.git",
@@ -24,5 +32,5 @@
     }
   },
   "status": "port-required",
-  "build_artifact_available": false
+  "artifact_available": false
 }
