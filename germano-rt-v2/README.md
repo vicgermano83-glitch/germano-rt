@@ -1,6 +1,6 @@
 # Germano RTX — nova geração
 
-> Estado: fontes upstream fixadas e projeto Gradle 26.3 preparado. A migração dos mappings/mixins e o renderer nativo ainda estão em andamento.
+> Estado: fontes upstream fixadas, Gradle 26.3 preparado e migração Yarn → Mojang automatizada como etapa separada. A revisão dos mixins, APIs e renderer nativo continua pendente.
 
 ## Alvo
 
@@ -21,36 +21,45 @@
 | [MCVR](upstream/MCVR) | Renderer nativo C++23, Vulkan, hardware ray tracing e JNI |
 | [Shaderpack-Advanced](upstream/Shaderpack-Advanced) | Fontes dos shaders avançados e configuração dos passes |
 
-Os três repositórios estão fixados em commits específicos como submódulos Git. O código Java do Radiance é usado como ponto de partida; o projeto Gradle novo já usa o fluxo não-remapeador de 26.3.
+Os três repositórios estão fixados em commits específicos como submódulos Git. O código Java herdado continua preservado no submódulo.
 
 ## O que já está preparado
 
-- Wrapper Gradle 9.8.2 e configuração Fabric 26.3.
-- Build Gradle adaptado do projeto Radiance, preservando geração de headers JNI, variantes de UI e validações do binário nativo.
-- Manifesto Fabric com ID e nome Germano RTX.
-- Submódulos e licença da nova geração.
-- Gate que impede produzir JAR enquanto algum teste obrigatório estiver pendente.
+- Wrapper Gradle 9.8.2 e toolchain Fabric 26.3.
+- Build adaptado do Radiance, preservando geração de headers JNI, seleção OpenGL/Vulkan e validação do binário nativo.
+- Manifesto Fabric próprio do Germano RTX.
+- Migração Loom Yarn → Mojang em um projeto isolado, com saída separada em `ported-java/`.
+- Barreiras de build para não distribuir um JAR incompleto.
+
+## Próxima etapa: migrar os nomes
+
+Com JDK 25 instalado, no PowerShell, a partir de `germano-rt-v2`:
+
+```powershell
+git submodule update --init -- upstream/Radiance
+.\scripts\Run-MappingMigration.ps1
+```
+
+A tarefa usa a versão antiga 1.21.4 e seus mappings Yarn somente para converter os nomes do código-fonte para Mojang Mappings de 1.21.4. Ela não altera o submódulo original. O resultado aparece em `ported-java/` e passa a ser selecionado automaticamente pelo build principal.
+
+A migração automática não faz o port inteiro: mixins e chamadas a APIs removidas/renomeadas precisam de correção manual para 26.3. Veja [PORTING.md](PORTING.md).
 
 ## O que ainda impede o JAR
 
-1. Migrar as classes Java de Yarn 1.21.4 para Mojang mappings 26.3.
-2. Revisar manualmente os mixins para as alterações do renderizador de 26.3.
-3. Gerar os headers JNI da fonte migrada e confirmar a compatibilidade com o MCVR.
-4. Compilar `core.dll` para Windows x64.
-5. Testar carregamento e renderização numa instância Fabric 26.3 real.
+1. Executar e revisar a migração Yarn → Mojang.
+2. Corrigir os mixins para as mudanças de renderização do Minecraft 26.3.
+3. Adaptar as APIs Fabric e do Minecraft e compilar as fontes.
+4. Gerar os headers JNI da fonte já corrigida e verificar os símbolos no MCVR.
+5. Compilar `core.dll` para Windows x64.
+6. Testar carregamento e renderização numa instância Fabric 26.3 real.
 
-O task `verifyPortCompletion` bloqueia `build` enquanto algum item em `port-status.json` estiver falso. O task `compileJava` continua disponível para diagnóstico durante a migração.
+A integração com Distant Horizons foi removida temporariamente do primeiro alvo porque a versão integrada no Radiance fixado é específica de 1.21.4. Ela não deve ser ativada até existir uma integração 26.3 verificada.
 
-## Compilação (quando a migração estiver pronta)
+O task `verifyPortCompletion` bloqueia `build` enquanto algum item em `port-status.json` estiver falso. `compileJava` continua disponível para diagnóstico.
 
-No Windows, com JDK 25, Git, Visual Studio 2022 C++ x64, CMake e Vulkan SDK instalados:
+## Compilação nativa
 
-```powershell
-git submodule update --init --recursive
-.\gradlew.bat compileJava
-```
-
-A compilação nativa do MCVR deve acontecer depois da geração dos headers JNI e instalar os recursos nativos no projeto. O JAR só poderá ser construído após a matriz de testes ficar verde.
+O MCVR exige Visual Studio 2022/MSVC x64, C++23, CMake e Vulkan SDK com `glslangValidator`. Os headers JNI são gerados pelo projeto Java antes da configuração do CMake. O JAR final precisa carregar a DLL real e os recursos do renderer.
 
 ## Licença
 

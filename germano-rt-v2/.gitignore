@@ -1,0 +1,16 @@
+.gradle/
+build/
+run/
+mapping-migration/.gradle/
+mapping-migration/build/
+src/main/native/include/
+src/main/resources/core.dll
+src/main/resources/core.lib
+src/main/resources/libcore.so
+src/main/resources/libcore.a
+*.pdb
+*.ilk
+*.obj
+*.pch
+*.exp
+*.lib
