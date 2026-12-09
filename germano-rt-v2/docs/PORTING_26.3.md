@@ -46,6 +46,31 @@ This proves only that the small tint/emission adapter source files type-check ag
 
 The adapter now targets `BlockTintSource` and `BlockColors.getTintSources(BlockState)`. Tint sources are selected by tint index and may optionally implement `BlockColorEmissionProvider` to expose a Radiance emission value.
 
+## Latest compile probe: NativeImage format compatibility
+
+The latest CI run is [48428994415](https://github.com/vicgermano83-glitch/germano-rt/actions/runs/48428994415). Mapping, Class Tweaker conversion, and all source-override stages completed. The overall compileJava task still fails on the broader 26.3 renderer migration (the probe captures up to 500 javac diagnostics).
+
+The following compatibility sources had **zero compiler diagnostics** in this run:
+
+- TextureProxy.java
+- TextureTracker.java
+- VulkanConstants.java
+- The replacement OpenGLUiTextureUtilMixins.java placeholder
+
+The old TextureUtil.prepareImage(NativeImage.InternalGlFormat, ...) injection was removed from the generated OpenGL UI mixin list and excluded from the source set. In 26.3, TextureUtil no longer exposes that method; texture allocation is now owned by the RenderPearl GPU API. Keeping the old injection active would reference a method that does not exist.
+
+The source adapter now maps channel layouts by byte count:
+
+| NativeImage format | Component count | Vulkan storage format |
+|---|---:|---|
+| LUMINANCE | 1 | VK_FORMAT_R8_UNORM |
+| LUMINANCE_ALPHA | 2 | VK_FORMAT_R8G8_UNORM |
+| RGB | 3 | VK_FORMAT_R8G8B8_UNORM |
+| RGBA | 4 | VK_FORMAT_R8G8B8A8_UNORM |
+
+This is a compile-level storage-layout mapping for the existing JNI byte-upload contract. It does **not** prove that Vulkan sampling/swizzle semantics for luminance formats match the former OpenGL RED/RG formats. That requires native shader/resource validation.
+
+The remaining texture task is architectural: replace the old OpenGL integer-ID tracker with resource lifetime tracking around RenderPearl GpuTexture objects, create/upload through the current GPU device/command encoder, and connect those resources to the renderer's native handles. The current source adapter does not create GPU textures, does not intercept the new device lifecycle, and does not restore actual texture uploads yet.
 ## 26.3 render lifecycle bridge
 
 The old Radiance path was built around a large `LevelRenderer` injection and immediate vertex buffers. The 26.3 Fabric rendering lifecycle offers a more appropriate integration boundary:
