@@ -34,5 +34,13 @@ if ($JavaFiles.Count -eq 0) {
     throw "A migração terminou sem arquivos Java na saída; não use essa pasta no build."
 }
 
+$Override = Join-Path $ProjectRoot "src/porting-overrides/ModSupport.java"
+$OverrideTarget = Join-Path $OutputDir "com/radiance/client/mod_support/ModSupport.java"
+if (-not (Test-Path $Override)) {
+    throw "Override de compatibilidade ausente: $Override"
+}
+Copy-Item -LiteralPath $Override -Destination $OverrideTarget -Force
+
 Write-Host "Migração de mappings gerou $($JavaFiles.Count) arquivos Java."
+Write-Host "Override 26.3 aplicado: $OverrideTarget"
 Write-Host "Agora é necessário revisar e corrigir mixins/APIs para Minecraft 26.3."
