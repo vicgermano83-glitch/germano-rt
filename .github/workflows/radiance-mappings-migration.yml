@@ -87,6 +87,13 @@ jobs:
             germano-rt-v2/ported-java/com/radiance/client/mod_support/ModSupport.java
           test -s germano-rt-v2/ported-java/com/radiance/client/mod_support/ModSupport.java
 
+      - name: Apply 26.3 block tint and emission overrides
+        run: |
+          cp germano-rt-v2/src/porting-overrides/BlockColorEmissionProvider.java germano-rt-v2/ported-java/com/radiance/client/util/BlockColorEmissionProvider.java
+          cp germano-rt-v2/src/porting-overrides/IBlockColorsExt.java germano-rt-v2/ported-java/com/radiance/mixin_related/extensions/vulkan_render_integration/IBlockColorsExt.java
+          cp germano-rt-v2/src/porting-overrides/BlockColorsMixins.java germano-rt-v2/ported-java/com/radiance/mixins/vulkan_render_integration/BlockColorsMixins.java
+          test -s germano-rt-v2/ported-java/com/radiance/mixins/vulkan_render_integration/BlockColorsMixins.java
+
       - name: Apply verified 26.3 symbol renames
         run: |
           python3 germano-rt-v2/scripts/apply_26_3_safe_mappings.py germano-rt-v2/ported-java
