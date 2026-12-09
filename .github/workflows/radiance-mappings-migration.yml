@@ -101,7 +101,7 @@ jobs:
           cp germano-rt-v2/src/porting-overrides/VulkanConstants.java germano-rt-v2/ported-java/com/radiance/client/constant/VulkanConstants.java
           cp germano-rt-v2/src/porting-overrides/OpenGLUiTextureUtilMixins.java germano-rt-v2/ported-java/com/radiance/mixins/opengl_ui/OpenGLUiTextureUtilMixins.java
           test "$(grep -R 'InternalGlFormat' germano-rt-v2/ported-java/com/radiance/client/proxy/vulkan/TextureProxy.java germano-rt-v2/ported-java/com/radiance/client/texture/TextureTracker.java germano-rt-v2/ported-java/com/radiance/client/constant/VulkanConstants.java | wc -l)" -eq 0
-          if grep -q 'opengl_ui.OpenGLUiTextureUtilMixins' germano-rt-v2/src/main/resources/radiance.mixins.json; then
+          if grep -q 'opengl_ui.OpenGLUiTextureUtilMixins' germano-rt-v2/upstream/Radiance/src/main/resources/radiance.mixins.json; then
             echo "The 26.3 TextureUtil mixin must remain disabled."
             exit 1
           fi
