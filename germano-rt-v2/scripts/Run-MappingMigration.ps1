@@ -90,6 +90,10 @@ $BlockTintOverrides = @(
         Target = "com/radiance/client/util/BlockColorEmissionProvider.java"
     },
     @{
+        Source = "src/porting-overrides/MipmapUtil.java"
+        Target = "com/radiance/client/texture/MipmapUtil.java"
+    },
+    @{
         Source = "src/porting-overrides/IBlockColorsExt.java"
         Target = "com/radiance/mixin_related/extensions/vulkan_render_integration/IBlockColorsExt.java"
     },
