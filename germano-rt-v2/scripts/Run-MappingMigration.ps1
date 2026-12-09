@@ -34,6 +34,21 @@ if ($JavaFiles.Count -eq 0) {
     throw "A migração terminou sem arquivos Java na saída; não use essa pasta no build."
 }
 
+$OriginalTweaker = Join-Path $ProjectRoot "upstream/Radiance/src/main/resources/radiance.accesswidener"
+$MigrationTweaker = Join-Path $MigrationProject "radiance.accesswidener"
+$ConvertedTweaker = Join-Path $MigrationProject "germano_rtx.classtweaker"
+Copy-Item -LiteralPath $OriginalTweaker -Destination $MigrationTweaker -Force
+& $Wrapper -p $MigrationProject migrateClassTweakerMappings --mappings "net.minecraft:mappings:1.21.4" --input $MigrationTweaker --output $ConvertedTweaker
+if ($LASTEXITCODE -ne 0) {
+    throw "A migração do class tweaker falhou com código $LASTEXITCODE."
+}
+$Header = (Get-Content -Path $ConvertedTweaker -TotalCount 1).Trim()
+if ($Header -ne "classTweaker v1 official") {
+    throw "Cabeçalho de class tweaker inesperado: '$Header'. Esperado: 'classTweaker v1 official'."
+}
+$ResourceTweaker = Join-Path $ProjectRoot "src/main/resources/germano_rtx.classtweaker"
+Copy-Item -LiteralPath $ConvertedTweaker -Destination $ResourceTweaker -Force
+
 $Override = Join-Path $ProjectRoot "src/porting-overrides/ModSupport.java"
 $OverrideTarget = Join-Path $OutputDir "com/radiance/client/mod_support/ModSupport.java"
 if (-not (Test-Path $Override)) {
@@ -42,5 +57,6 @@ if (-not (Test-Path $Override)) {
 Copy-Item -LiteralPath $Override -Destination $OverrideTarget -Force
 
 Write-Host "Migração de mappings gerou $($JavaFiles.Count) arquivos Java."
+Write-Host "Class tweaker convertido: $ResourceTweaker"
 Write-Host "Override 26.3 aplicado: $OverrideTarget"
 Write-Host "Agora é necessário revisar e corrigir mixins/APIs para Minecraft 26.3."
