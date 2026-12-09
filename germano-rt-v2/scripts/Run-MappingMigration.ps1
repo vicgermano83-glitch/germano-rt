@@ -96,6 +96,22 @@ $BlockTintOverrides = @(
     @{
         Source = "src/porting-overrides/BlockColorsMixins.java"
         Target = "com/radiance/mixins/vulkan_render_integration/BlockColorsMixins.java"
+    },
+    @{
+        Source = "src/porting-overrides/TextureProxy.java"
+        Target = "com/radiance/client/proxy/vulkan/TextureProxy.java"
+    },
+    @{
+        Source = "src/porting-overrides/TextureTracker.java"
+        Target = "com/radiance/client/texture/TextureTracker.java"
+    },
+    @{
+        Source = "src/porting-overrides/VulkanConstants.java"
+        Target = "com/radiance/client/constant/VulkanConstants.java"
+    },
+    @{
+        Source = "src/porting-overrides/OpenGLUiTextureUtilMixins.java"
+        Target = "com/radiance/mixins/opengl_ui/OpenGLUiTextureUtilMixins.java"
     }
 )
 foreach ($Entry in $BlockTintOverrides) {
