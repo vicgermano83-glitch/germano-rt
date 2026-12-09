@@ -1,0 +1,28 @@
+{
+  "project": "Germano RTX",
+  "mod_id": "germano_rtx",
+  "target": {
+    "minecraft": "26.3",
+    "loader": "fabric",
+    "platform": "windows-x86_64",
+    "world_renderer": "vulkan",
+    "ui_backend": "opengl"
+  },
+  "upstream_pins": {
+    "radiance": {
+      "repository": "https://github.com/Minecraft-Radiance/Radiance.git",
+      "commit": "948b29a35328ee812b9aa566fc8de2789100291a",
+      "minecraft_version": "1.21.4"
+    },
+    "mcvr": {
+      "repository": "https://github.com/Minecraft-Radiance/MCVR.git",
+      "commit": "6719d74e48e9073b5462a60b8779430150e36070"
+    },
+    "shaderpack_advanced": {
+      "repository": "https://github.com/Minecraft-Radiance/Shaderpack-Advanced.git",
+      "commit": "bf26252f952d75398edd66ca9db9c5e31c9e618f"
+    }
+  },
+  "status": "port-required",
+  "build_artifact_available": false
+}

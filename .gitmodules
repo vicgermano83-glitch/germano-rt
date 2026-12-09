@@ -1,0 +1,9 @@
+[submodule "germano-rt-v2/upstream/Radiance"]
+	path = germano-rt-v2/upstream/Radiance
+	url = https://github.com/Minecraft-Radiance/Radiance.git
+[submodule "germano-rt-v2/upstream/MCVR"]
+	path = germano-rt-v2/upstream/MCVR
+	url = https://github.com/Minecraft-Radiance/MCVR.git
+[submodule "germano-rt-v2/upstream/Shaderpack-Advanced"]
+	path = germano-rt-v2/upstream/Shaderpack-Advanced
+	url = https://github.com/Minecraft-Radiance/Shaderpack-Advanced.git
