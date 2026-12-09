@@ -106,7 +106,7 @@ public class ShaderPackSettingsScreen extends Screen {
             Pipeline.getModuleAttributes(module);
             Pipeline.savePipeline();
         }
-        Minecraft.getInstance().setScreen(parent);
+        Minecraft.getInstance().gui.setScreen(parent);
     }
 
     @Override
