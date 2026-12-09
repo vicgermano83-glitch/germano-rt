@@ -87,7 +87,6 @@ def openglClientMixins = [
     "opengl_ui.OpenGLUiMinecraftClientMixins",
     "opengl_ui.OpenGLUiNativeImageMixins",
     "opengl_ui.OpenGLUiRenderSystemMixins",
-    "opengl_ui.OpenGLUiTextureUtilMixins",
     "opengl_ui.OpenGLUiWindowMixins"
 ]
 
@@ -169,6 +168,8 @@ sourceSets {
             srcDir(generatedProfilerSourceDir)
             srcDir(generatedUiBackendSourceDir)
             if (openGLUiBackend) {
+                // Minecraft 26.3 removed TextureUtil.prepareImage; the old mixin is disabled.
+                exclude "com/radiance/mixins/opengl_ui/OpenGLUiTextureUtilMixins.java"
                 exclude "com/radiance/client/proxy/vulkan/DrawCommandProxy.java"
                 exclude "com/radiance/client/proxy/vulkan/PipelineStateProxy.java"
                 exclude "com/radiance/client/proxy/vulkan/ShaderProxy.java"
