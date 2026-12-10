@@ -153,6 +153,28 @@ public final class NativeRendererBridge {
         return nativeCreateVulkanDeviceProbe(vkInstanceHandle, vkSurfaceHandle);
     }
 
+    /**
+     * Creates a diagnostic swapchain and enumerates its VkImage handles.
+     * It does not acquire images, submit work, or present frames.
+     */
+    public static long[] createVulkanSwapchainProbe(
+        long sdlWindowHandle, long vkInstanceHandle, long vkPhysicalDeviceHandle,
+        long vkDeviceHandle, long vkSurfaceHandle, int graphicsQueueFamily, int presentQueueFamily
+    ) {
+        requireLoaded();
+        return nativeCreateVulkanSwapchainProbe(
+            sdlWindowHandle, vkInstanceHandle, vkPhysicalDeviceHandle, vkDeviceHandle,
+            vkSurfaceHandle, graphicsQueueFamily, presentQueueFamily
+        );
+    }
+
+    public static void destroyVulkanSwapchainProbe(
+        long vkInstanceHandle, long vkDeviceHandle, long vkSwapchainHandle
+    ) {
+        requireLoaded();
+        nativeDestroyVulkanSwapchainProbe(vkInstanceHandle, vkDeviceHandle, vkSwapchainHandle);
+    }
+
     public static String describePhysicalDevice(long vkInstanceHandle, long physicalDeviceHandle) {
         requireLoaded();
         return nativeDescribePhysicalDevice(vkInstanceHandle, physicalDeviceHandle);
@@ -186,6 +208,13 @@ public final class NativeRendererBridge {
     private static native long[] nativeCreateVulkanProbe(long sdlWindowHandle);
     private static native void nativeDestroyVulkanProbe(long vkInstanceHandle, long vkSurfaceHandle);
     private static native long[] nativeCreateVulkanDeviceProbe(long vkInstanceHandle, long vkSurfaceHandle);
+    private static native long[] nativeCreateVulkanSwapchainProbe(
+        long sdlWindowHandle, long vkInstanceHandle, long vkPhysicalDeviceHandle,
+        long vkDeviceHandle, long vkSurfaceHandle, int graphicsQueueFamily, int presentQueueFamily
+    );
+    private static native void nativeDestroyVulkanSwapchainProbe(
+        long vkInstanceHandle, long vkDeviceHandle, long vkSwapchainHandle
+    );
     private static native String nativeDescribePhysicalDevice(long vkInstanceHandle, long physicalDeviceHandle);
     private static native void nativeDestroyVulkanDeviceProbe(long vkInstanceHandle, long vkDeviceHandle);
 }
