@@ -716,6 +716,305 @@ Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeCreateVulk
     return output;
 }
 
+
+JNIEXPORT jlongArray JNICALL
+Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeCreateVulkanSwapchainProbe(
+    JNIEnv *env, jclass, jlong rawWindow, jlong rawInstance,
+    jlong rawPhysicalDevice, jlong rawDevice, jlong rawSurface,
+    jint rawGraphicsFamily, jint rawPresentFamily) {
+    if (!ensureApi(env)) return nullptr;
+    SDL_Window *window = nullptr;
+    if (!getWindow(env, rawWindow, &window) || !requireVulkanWindow(env, window)) return nullptr;
+    if (rawInstance == 0 || rawPhysicalDevice == 0 || rawDevice == 0 || rawSurface == 0 ||
+        rawGraphicsFamily < 0 || rawPresentFamily < 0) {
+        throwJava(env, "java/lang/IllegalArgumentException",
+                  "A valid SDL window, Vulkan handles, and queue-family indices are required.");
+        return nullptr;
+    }
+
+    int pixelWidth = 0;
+    int pixelHeight = 0;
+    if (!api().getWindowSizeInPixels(window, &pixelWidth, &pixelHeight) ||
+        pixelWidth <= 0 || pixelHeight <= 0) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "The SDL3 window has no usable pixel extent for a Vulkan swapchain: " +
+                  api().lastError());
+        return nullptr;
+    }
+
+    const VkInstance instance = fromJavaLong<VkInstance>(rawInstance);
+    const VkPhysicalDevice physicalDevice = fromJavaLong<VkPhysicalDevice>(rawPhysicalDevice);
+    const VkDevice device = fromJavaLong<VkDevice>(rawDevice);
+    const VkSurfaceKHR surface = fromJavaLong<VkSurfaceKHR>(rawSurface);
+    const std::uint32_t graphicsFamily = static_cast<std::uint32_t>(rawGraphicsFamily);
+    const std::uint32_t presentFamily = static_cast<std::uint32_t>(rawPresentFamily);
+
+    PFN_vkGetInstanceProcAddr getProcAddr = getVulkanProcAddr(env);
+    if (!getProcAddr) return nullptr;
+
+    const auto getDeviceProcAddr = reinterpret_cast<PFN_vkGetDeviceProcAddr>(
+        getProcAddr(instance, "vkGetDeviceProcAddr"));
+    const auto getSurfaceCapabilities = reinterpret_cast<PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR>(
+        getProcAddr(instance, "vkGetPhysicalDeviceSurfaceCapabilitiesKHR"));
+    const auto getSurfaceFormats = reinterpret_cast<PFN_vkGetPhysicalDeviceSurfaceFormatsKHR>(
+        getProcAddr(instance, "vkGetPhysicalDeviceSurfaceFormatsKHR"));
+    const auto getSurfacePresentModes = reinterpret_cast<PFN_vkGetPhysicalDeviceSurfacePresentModesKHR>(
+        getProcAddr(instance, "vkGetPhysicalDeviceSurfacePresentModesKHR"));
+    if (!getDeviceProcAddr || !getSurfaceCapabilities || !getSurfaceFormats ||
+        !getSurfacePresentModes) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "The Vulkan loader did not expose the surface-query functions required for a swapchain.");
+        return nullptr;
+    }
+
+    const auto createSwapchain = reinterpret_cast<PFN_vkCreateSwapchainKHR>(
+        getDeviceProcAddr(device, "vkCreateSwapchainKHR"));
+    const auto getSwapchainImages = reinterpret_cast<PFN_vkGetSwapchainImagesKHR>(
+        getDeviceProcAddr(device, "vkGetSwapchainImagesKHR"));
+    const auto destroySwapchain = reinterpret_cast<PFN_vkDestroySwapchainKHR>(
+        getDeviceProcAddr(device, "vkDestroySwapchainKHR"));
+    if (!createSwapchain || !getSwapchainImages || !destroySwapchain) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "VK_KHR_swapchain entry points are unavailable on the selected Vulkan device.");
+        return nullptr;
+    }
+
+    VkSurfaceCapabilitiesKHR capabilities{};
+    VkResult result = getSurfaceCapabilities(physicalDevice, surface, &capabilities);
+    if (result != VK_SUCCESS) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "vkGetPhysicalDeviceSurfaceCapabilitiesKHR failed with VkResult " +
+                  std::to_string(result) + ".");
+        return nullptr;
+    }
+    if ((capabilities.supportedUsageFlags & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT) == 0) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "The SDL3 Vulkan surface does not support color-attachment swapchain images.");
+        return nullptr;
+    }
+
+    std::uint32_t formatCount = 0;
+    result = getSurfaceFormats(physicalDevice, surface, &formatCount, nullptr);
+    if (result != VK_SUCCESS || formatCount == 0 || formatCount > 256) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "Could not enumerate Vulkan surface formats (VkResult " +
+                  std::to_string(result) + ").");
+        return nullptr;
+    }
+    std::vector<VkSurfaceFormatKHR> formats(formatCount);
+    result = getSurfaceFormats(physicalDevice, surface, &formatCount, formats.data());
+    if (result != VK_SUCCESS) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "Could not read Vulkan surface formats (VkResult " +
+                  std::to_string(result) + ").");
+        return nullptr;
+    }
+    formats.resize(formatCount);
+
+    VkSurfaceFormatKHR selectedFormat = formats.front();
+    if (formats.size() == 1 && formats.front().format == VK_FORMAT_UNDEFINED) {
+        selectedFormat.format = VK_FORMAT_B8G8R8A8_SRGB;
+        selectedFormat.colorSpace = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
+    } else {
+        constexpr VkFormat preferredFormats[] = {
+            VK_FORMAT_B8G8R8A8_SRGB,
+            VK_FORMAT_R8G8B8A8_SRGB,
+            VK_FORMAT_B8G8R8A8_UNORM,
+            VK_FORMAT_R8G8B8A8_UNORM
+        };
+        bool foundPreferred = false;
+        for (VkFormat preferred : preferredFormats) {
+            for (const auto &format : formats) {
+                if (format.format == preferred &&
+                    format.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) {
+                    selectedFormat = format;
+                    foundPreferred = true;
+                    break;
+                }
+            }
+            if (foundPreferred) break;
+        }
+    }
+
+    std::uint32_t presentModeCount = 0;
+    result = getSurfacePresentModes(physicalDevice, surface, &presentModeCount, nullptr);
+    if (result != VK_SUCCESS || presentModeCount == 0 || presentModeCount > 256) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "Could not enumerate Vulkan presentation modes (VkResult " +
+                  std::to_string(result) + ").");
+        return nullptr;
+    }
+    std::vector<VkPresentModeKHR> presentModes(presentModeCount);
+    result = getSurfacePresentModes(physicalDevice, surface, &presentModeCount, presentModes.data());
+    if (result != VK_SUCCESS) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "Could not read Vulkan presentation modes (VkResult " +
+                  std::to_string(result) + ").");
+        return nullptr;
+    }
+    presentModes.resize(presentModeCount);
+    if (std::find(presentModes.begin(), presentModes.end(), VK_PRESENT_MODE_FIFO_KHR) ==
+        presentModes.end()) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "The surface did not report the required VK_PRESENT_MODE_FIFO_KHR mode.");
+        return nullptr;
+    }
+
+    VkExtent2D extent{};
+    if (capabilities.currentExtent.width != std::numeric_limits<std::uint32_t>::max()) {
+        extent = capabilities.currentExtent;
+    } else {
+        extent.width = std::clamp(static_cast<std::uint32_t>(pixelWidth),
+            capabilities.minImageExtent.width, capabilities.maxImageExtent.width);
+        extent.height = std::clamp(static_cast<std::uint32_t>(pixelHeight),
+            capabilities.minImageExtent.height, capabilities.maxImageExtent.height);
+    }
+    if (extent.width == 0 || extent.height == 0) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "The Vulkan surface reported a zero-sized swapchain extent.");
+        return nullptr;
+    }
+
+    std::uint32_t imageCount = capabilities.minImageCount;
+    if (imageCount < std::numeric_limits<std::uint32_t>::max()) ++imageCount;
+    if (capabilities.maxImageCount > 0 && imageCount > capabilities.maxImageCount) {
+        imageCount = capabilities.maxImageCount;
+    }
+    if (imageCount < capabilities.minImageCount) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "The surface reported inconsistent image-count limits.");
+        return nullptr;
+    }
+
+    constexpr VkCompositeAlphaFlagBitsKHR alphaOptions[] = {
+        VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,
+        VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR,
+        VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR,
+        VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR
+    };
+    VkCompositeAlphaFlagBitsKHR compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+    bool foundCompositeAlpha = false;
+    for (VkCompositeAlphaFlagBitsKHR option : alphaOptions) {
+        if ((capabilities.supportedCompositeAlpha & option) != 0) {
+            compositeAlpha = option;
+            foundCompositeAlpha = true;
+            break;
+        }
+    }
+    if (!foundCompositeAlpha) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "The Vulkan surface reported no supported composite-alpha mode.");
+        return nullptr;
+    }
+
+    const std::uint32_t queueFamilies[] = {graphicsFamily, presentFamily};
+    VkSwapchainCreateInfoKHR swapchainInfo{};
+    swapchainInfo.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
+    swapchainInfo.surface = surface;
+    swapchainInfo.minImageCount = imageCount;
+    swapchainInfo.imageFormat = selectedFormat.format;
+    swapchainInfo.imageColorSpace = selectedFormat.colorSpace;
+    swapchainInfo.imageExtent = extent;
+    swapchainInfo.imageArrayLayers = 1;
+    swapchainInfo.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+    if (graphicsFamily != presentFamily) {
+        swapchainInfo.imageSharingMode = VK_SHARING_MODE_CONCURRENT;
+        swapchainInfo.queueFamilyIndexCount = 2;
+        swapchainInfo.pQueueFamilyIndices = queueFamilies;
+    } else {
+        swapchainInfo.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    }
+    swapchainInfo.preTransform = capabilities.currentTransform;
+    swapchainInfo.compositeAlpha = compositeAlpha;
+    swapchainInfo.presentMode = VK_PRESENT_MODE_FIFO_KHR;
+    swapchainInfo.clipped = VK_TRUE;
+    swapchainInfo.oldSwapchain = VK_NULL_HANDLE;
+
+    VkSwapchainKHR swapchain = VK_NULL_HANDLE;
+    result = createSwapchain(device, &swapchainInfo, nullptr, &swapchain);
+    if (result != VK_SUCCESS || swapchain == VK_NULL_HANDLE) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "vkCreateSwapchainKHR failed with VkResult " + std::to_string(result) + ".");
+        return nullptr;
+    }
+
+    std::uint32_t actualImageCount = 0;
+    result = getSwapchainImages(device, swapchain, &actualImageCount, nullptr);
+    if (result != VK_SUCCESS || actualImageCount == 0 || actualImageCount > 64) {
+        destroySwapchain(device, swapchain, nullptr);
+        throwJava(env, "java/lang/IllegalStateException",
+                  "Could not query the Vulkan swapchain image count (VkResult " +
+                  std::to_string(result) + ").");
+        return nullptr;
+    }
+    std::vector<VkImage> images(actualImageCount);
+    result = getSwapchainImages(device, swapchain, &actualImageCount, images.data());
+    if (result != VK_SUCCESS || actualImageCount == 0 || actualImageCount > images.size()) {
+        destroySwapchain(device, swapchain, nullptr);
+        throwJava(env, "java/lang/IllegalStateException",
+                  "Could not enumerate Vulkan swapchain images (VkResult " +
+                  std::to_string(result) + ").");
+        return nullptr;
+    }
+    images.resize(actualImageCount);
+
+    std::vector<jlong> values;
+    values.reserve(8 + images.size());
+    values.push_back(toJavaLong(swapchain));
+    values.push_back(static_cast<jlong>(images.size()));
+    values.push_back(static_cast<jlong>(extent.width));
+    values.push_back(static_cast<jlong>(extent.height));
+    values.push_back(static_cast<jlong>(selectedFormat.format));
+    values.push_back(static_cast<jlong>(selectedFormat.colorSpace));
+    values.push_back(static_cast<jlong>(VK_PRESENT_MODE_FIFO_KHR));
+    values.push_back(static_cast<jlong>(swapchainInfo.imageUsage));
+    for (VkImage image : images) values.push_back(toJavaLong(image));
+
+    jlongArray output = env->NewLongArray(static_cast<jsize>(values.size()));
+    if (!output) {
+        destroySwapchain(device, swapchain, nullptr);
+        return nullptr;
+    }
+    env->SetLongArrayRegion(output, 0, static_cast<jsize>(values.size()), values.data());
+    if (env->ExceptionCheck()) {
+        destroySwapchain(device, swapchain, nullptr);
+        return nullptr;
+    }
+    return output;
+}
+
+JNIEXPORT void JNICALL
+Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeDestroyVulkanSwapchainProbe(
+    JNIEnv *env, jclass, jlong rawInstance, jlong rawDevice, jlong rawSwapchain) {
+    if (!ensureApi(env)) return;
+    if (rawInstance == 0 || rawDevice == 0 || rawSwapchain == 0) {
+        throwJava(env, "java/lang/IllegalArgumentException",
+                  "VkInstance, VkDevice, and VkSwapchainKHR handles are required for cleanup.");
+        return;
+    }
+
+    const VkInstance instance = fromJavaLong<VkInstance>(rawInstance);
+    const VkDevice device = fromJavaLong<VkDevice>(rawDevice);
+    const VkSwapchainKHR swapchain = fromJavaLong<VkSwapchainKHR>(rawSwapchain);
+    PFN_vkGetInstanceProcAddr getProcAddr = getVulkanProcAddr(env);
+    if (!getProcAddr) return;
+    const auto getDeviceProcAddr = reinterpret_cast<PFN_vkGetDeviceProcAddr>(
+        getProcAddr(instance, "vkGetDeviceProcAddr"));
+    if (!getDeviceProcAddr) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "vkGetDeviceProcAddr is unavailable during swapchain cleanup.");
+        return;
+    }
+    const auto destroySwapchain = reinterpret_cast<PFN_vkDestroySwapchainKHR>(
+        getDeviceProcAddr(device, "vkDestroySwapchainKHR"));
+    if (!destroySwapchain) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "vkDestroySwapchainKHR is unavailable during swapchain cleanup.");
+        return;
+    }
+    destroySwapchain(device, swapchain, nullptr);
+}
+
 JNIEXPORT jstring JNICALL
 Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeDescribePhysicalDevice(
     JNIEnv *env, jclass, jlong rawInstance, jlong rawPhysicalDevice) {
