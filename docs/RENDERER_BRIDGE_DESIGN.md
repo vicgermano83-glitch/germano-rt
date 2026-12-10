@@ -68,6 +68,6 @@ Não ligar hooks que alteram a criação do framebuffer ou o loop de renderizaç
 
 ## Estado da Beta 1
 
-A prova diagnóstica percorre o ciclo `VkInstance` → `VkSurfaceKHR` → `VkPhysicalDevice` → `VkDevice`/filas → `VkSwapchainKHR`/imagens. A swapchain usa um formato anunciado pelo driver, extensão em pixels da janela SDL3, uso `VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT` e apresentação FIFO.
+A prova percorre o ciclo `VkInstance` → `VkSurfaceKHR` da janela do Minecraft → `VkPhysicalDevice`/`VkDevice` de diagnóstico. A criação da swapchain ocorre em uma janela auxiliar SDL3 oculta, com superfície e dispositivo próprios: `VkSwapchainKHR` → imagens. A janela auxiliar evita tentar associar uma segunda swapchain à janela nativa já usada pelo Minecraft.
 
-A Beta 1 não adquire imagens, não cria image views, não submete comandos nem apresenta frames. Essa separação permite validar capacidades, formatos, suporte de fila e ciclo de vida antes de tocar no loop de renderização do Minecraft. O fechamento segue a ordem inversa: swapchain, dispositivo, superfície e instância.
+A swapchain usa formato anunciado pelo driver, extensão em pixels da janela auxiliar, uso `VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT` e apresentação FIFO. A Beta 1 não adquire imagens, não cria image views, não submete comandos nem apresenta frames. O fechamento segue a ordem inversa dentro de cada conjunto de recursos: swapchain, dispositivo, superfície e janela auxiliar; depois, dispositivo e superfície de diagnóstico do Minecraft.
