@@ -17,7 +17,8 @@ import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.renderpearl.api.vertex.VertexFormat;
-import com.mojang.renderpearl.api.vertex.VertexFormatElement;
+import com.mojang.renderpearl.api.pipeline.IndexType;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import java.nio.ByteOrder;
 import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
@@ -59,7 +60,7 @@ public class PBRVertexConsumer implements VertexConsumer {
 
     private final ByteBufferBuilder allocator;
     private final VertexFormat format;
-    private final VertexFormat.Mode drawMode;
+    private final PrimitiveTopology drawMode;
 
     private final int vertexSizeByte;
     private final int writableMask;
@@ -79,30 +80,30 @@ public class PBRVertexConsumer implements VertexConsumer {
     private boolean normalOffset = false;
 
     public PBRVertexConsumer(ByteBufferBuilder allocator, RenderType renderLayer) {
-        this(allocator, VertexFormat.Mode.QUADS, PBRVertexFormats.ENTITY_PBR_TRIANGLE, renderLayer);
+        this(allocator, PrimitiveTopology.QUADS, PBRVertexFormats.ENTITY_PBR_TRIANGLE, renderLayer);
     }
 
     public static PBRVertexConsumer chunk(ByteBufferBuilder allocator, RenderType renderLayer) {
-        return new PBRVertexConsumer(allocator, VertexFormat.Mode.QUADS,
+        return new PBRVertexConsumer(allocator, PrimitiveTopology.QUADS,
             PBRVertexFormats.CHUNK_PBR_TRIANGLE, renderLayer);
     }
 
-    private PBRVertexConsumer(ByteBufferBuilder allocator, VertexFormat.Mode drawMode,
+    private PBRVertexConsumer(ByteBufferBuilder allocator, PrimitiveTopology drawMode,
         VertexFormat format, RenderType renderLayer) {
         this.allocator = allocator;
         this.drawMode = drawMode;
         this.format = format;
 
         this.vertexSizeByte = format.getVertexSize();
-        this.writableMask = format.getElementsMask() & ~PBR_POS.mask();
+        this.writableMask = PBRVertexFormatElements.maskForFormat(format) & ~PBR_POS.mask();
         this.requiredMask = 0;
-        this.offsetsByElementId = format.getOffsetsByElement();
+        this.offsetsByElementId = PBRVertexFormatElements.offsetsForFormat(format);
 
         if (this.vertexSizeByte != 64 && this.vertexSizeByte != 40) {
             throw new IllegalStateException(
                 "PBR vertex stride must be 64 or 40, got " + this.vertexSizeByte);
         }
-        if (!format.contains(PBR_POS)) {
+        if (!format.contains(PBR_POS.name())) {
             throw new IllegalArgumentException("PBR format must contain POSITION element");
         }
 
@@ -325,7 +326,7 @@ public class PBRVertexConsumer implements VertexConsumer {
         }
 
         int indexCount = drawMode.indexCount(vertexCount);
-        VertexFormat.IndexType indexType = VertexFormat.IndexType.least(vertexCount);
+        IndexType indexType = IndexType.least(vertexCount);
         return new MeshData(buf,
             new MeshData.DrawState(format, vertexCount, indexCount, drawMode, indexType));
     }
@@ -405,7 +406,7 @@ public class PBRVertexConsumer implements VertexConsumer {
         return ptr;
     }
 
-    private long beginElement(VertexFormatElement element) {
+    private long beginElement(PBRVertexFormatElements.Element element) {
         int mask = currentMask;
         int bit = element.mask();
         if ((mask & bit) == 0) {
@@ -462,8 +463,8 @@ public class PBRVertexConsumer implements VertexConsumer {
         if (missing != 0) {
             String
                 s =
-                VertexFormatElement.elementsFromMask(currentMask)
-                    .map(format::getElementName)
+                PBRVertexFormatElements.elementsFromMask(currentMask)
+                    .map(PBRVertexFormatElements.Element::name)
                     .collect(Collectors.joining(", "));
             throw new IllegalStateException("Missing elements in vertex: " + s);
         }
@@ -569,6 +570,14 @@ public class PBRVertexConsumer implements VertexConsumer {
         return this;
     }
 
+    @Override
+    public VertexConsumer setLineWidth(float lineWidth) {
+        // This consumer only backs the PBR quad formats; there is no line-width
+        // attribute in either layout. Keep the interface contract without
+        // writing bytes into an unrelated packed attribute.
+        return this;
+    }
+
     private void applyNormalOffset(float x, float y, float z) {
         long base = vertexPointer;
         if (base == -1L) {
@@ -600,7 +609,7 @@ public class PBRVertexConsumer implements VertexConsumer {
     public static boolean canUseExternalPbr(MeshData builtBuffer) {
         MeshData.DrawState drawParameters = builtBuffer.drawState();
         return drawParameters.format() == PBRVertexFormats.ENTITY_PBR_TRIANGLE &&
-            drawParameters.mode() == VertexFormat.Mode.QUADS;
+            drawParameters.primitiveTopology() == PrimitiveTopology.QUADS;
     }
 
     public static class GLint implements VertexConsumer {
@@ -662,6 +671,12 @@ public class PBRVertexConsumer implements VertexConsumer {
         @Override
         public VertexConsumer setNormal(float x, float y, float z) {
             delegate.setNormal(x, y, z);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setLineWidth(float lineWidth) {
+            delegate.setLineWidth(lineWidth);
             return this;
         }
     }
@@ -749,6 +764,12 @@ public class PBRVertexConsumer implements VertexConsumer {
                 putInt(p, packHalf2(-vector3f2.x() * this.textureScale,
                     -vector3f2.y() * this.textureScale));
             }
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setLineWidth(float lineWidth) {
+            delegate.setLineWidth(lineWidth);
             return this;
         }
     }

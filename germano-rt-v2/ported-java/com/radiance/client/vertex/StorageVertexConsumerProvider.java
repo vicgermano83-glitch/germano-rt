@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import java.util.HashMap;
 import java.util.Map;
@@ -30,12 +31,6 @@ public class StorageVertexConsumerProvider implements MultiBufferSource {
         this.size = size;
     }
 
-    private static void assignBufferBuilder(
-        Object2ObjectLinkedOpenHashMap<RenderType, ByteBufferBuilder> builderStorage,
-        RenderType layer) {
-        builderStorage.put(layer, new ByteBufferBuilder(layer.bufferSize()));
-    }
-
     @Override
     public VertexConsumer getBuffer(RenderType renderLayer) {
         VertexConsumer vertexConsumer = this.pending.get(renderLayer);
@@ -44,10 +39,10 @@ public class StorageVertexConsumerProvider implements MultiBufferSource {
             ByteBufferBuilder bufferAllocator = new ByteBufferBuilder(size);
             allocated.put(renderLayer, bufferAllocator);
 
-            VertexFormat.Mode drawMode = renderLayer.mode();
+            PrimitiveTopology drawMode = renderLayer.primitiveTopology();
             VertexFormat vertexFormat = renderLayer.format();
 
-            if (drawMode == VertexFormat.Mode.QUADS) {
+            if (drawMode == PrimitiveTopology.QUADS) {
                 vertexConsumer = new PBRVertexConsumer(bufferAllocator, renderLayer);
                 ((PBRVertexConsumer) vertexConsumer).setEntityBuildContext(
                     entityCoordinate,

@@ -18,7 +18,7 @@ public abstract class NativeImageBackedTextureMixins extends AbstractTextureMixi
 
     @Inject(method = "upload()V", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/platform/NativeImage;upload(IIIZ)V"))
     public void setTargetIDBeforeUpload(CallbackInfo ci) {
-        int id = getId();
+        int id = getGlId();
         ((INativeImageExt) (Object) pixels).radiance$setTarget(TextureTracker.captureTarget(id));
     }
 }

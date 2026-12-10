@@ -92,5 +92,11 @@ public class StorageOutlineVertexConsumerProvider implements MultiBufferSource {
         public VertexConsumer setNormal(float x, float y, float z) {
             return this;
         }
+
+        @Override
+        public VertexConsumer setLineWidth(float lineWidth) {
+            this.delegate.setLineWidth(lineWidth);
+            return this;
+        }
     }
 }
