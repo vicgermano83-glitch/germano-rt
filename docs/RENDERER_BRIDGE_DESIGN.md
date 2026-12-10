@@ -66,8 +66,10 @@ Não ligar hooks que alteram a criação do framebuffer ou o loop de renderizaç
 - MCVR window surface: https://github.com/Minecraft-Radiance/MCVR/blob/main/src/core/vulkan/window_surface.hpp
 
 
-## Estado da Beta 1
+## Estado da Beta 1.1 — Stability Fix
 
-A prova percorre o ciclo `VkInstance` → `VkSurfaceKHR` da janela do Minecraft → `VkPhysicalDevice`/`VkDevice` de diagnóstico. A criação da swapchain ocorre em uma janela auxiliar SDL3 oculta, com superfície e dispositivo próprios: `VkSwapchainKHR` → imagens. A janela auxiliar evita tentar associar uma segunda swapchain à janela nativa já usada pelo Minecraft.
+A Beta 1 comprovou que a ponte consegue criar uma instância/superfície de diagnóstico e uma swapchain independente em uma janela SDL3 auxiliar oculta, mas a execução testada apresentou tela preta. A log enviada mostra que o teste Vulkan terminou com sucesso; não determina a causa da regressão visual.
 
-A swapchain usa formato anunciado pelo driver, extensão em pixels da janela auxiliar, uso `VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT` e apresentação FIFO. A Beta 1 não adquire imagens, não cria image views, não submete comandos nem apresenta frames. O fechamento segue a ordem inversa dentro de cada conjunto de recursos: swapchain, dispositivo, superfície e janela auxiliar; depois, dispositivo e superfície de diagnóstico do Minecraft.
+Por isso, o caminho normal da Beta 1.1 carrega a biblioteca JNI, mas não interage com SDL3/Vulkan e não cria recursos gráficos adicionais. O diagnóstico experimental anterior só roda quando a propriedade JVM `-Dgermanort.enableVulkanDiagnostics=true` é definida explicitamente.
+
+O renderer e a swapchain do Minecraft permanecem sob controle exclusivo do jogo até que a regressão seja isolada e exista um primeiro frame de teste validado. A construção do JAR não substitui o teste visual no computador do usuário.
