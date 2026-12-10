@@ -256,18 +256,18 @@ public final class PBRVertexFormats {
             delegate.setNormal(x, y, z);
             return this;
         }
-
-        @Override
-        public VertexConsumer setUv3(float u, float v) {
-            delegate.setUv3(u, v);
-            return this;
-        }
     }
 
     public static class GLintOverlay""",
         """        @Override
         public VertexConsumer setNormal(float x, float y, float z) {
             delegate.setNormal(x, y, z);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv3(float u, float v) {
+            delegate.setUv3(u, v);
             return this;
         }
 
@@ -314,6 +314,14 @@ public final class PBRVertexFormats {
     path = vertex_dir / "StorageVertexConsumerProvider.java"
     source = path.read_text(encoding="utf-8")
     source = source.replace(
+        "import net.minecraft.client.renderer.MultiBufferSource;\\n", ""
+    )
+    source = source.replace(" implements MultiBufferSource {", " {")
+    source = source.replace(
+        "    @Override\\n    public VertexConsumer getBuffer(RenderType renderLayer)",
+        "    public VertexConsumer getBuffer(RenderType renderLayer)",
+    )
+    source = source.replace(
         "import com.mojang.renderpearl.api.vertex.VertexFormat;\n",
         "import com.mojang.renderpearl.api.vertex.VertexFormat;\n"
         "import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;\n",
@@ -331,9 +339,21 @@ public final class PBRVertexFormats {
     source = source.replace("VertexFormat.Mode.QUADS", "PrimitiveTopology.QUADS")
     path.write_text(source, encoding="utf-8")
 
-    # Outline wrappers should forward line-width state to their delegate.
+    # 26.3 removed MultiBufferSource/VertexMultiConsumer. Retain these as
+    # local Germano collectors and explicitly fan out outline vertices.
     path = vertex_dir / "StorageOutlineVertexConsumerProvider.java"
     source = path.read_text(encoding="utf-8")
+    source = source.replace(
+        "import com.mojang.blaze3d.vertex.VertexMultiConsumer;\\n", ""
+    )
+    source = source.replace(
+        "import net.minecraft.client.renderer.MultiBufferSource;\\n", ""
+    )
+    source = source.replace(" implements MultiBufferSource {", " {")
+    source = source.replace(
+        "VertexMultiConsumer.create(outlineVertexConsumer, vertexConsumer)",
+        "new CompositeVertexConsumer(outlineVertexConsumer, vertexConsumer)",
+    )
     source = replace_once(
         source,
         """        @Override
@@ -395,6 +415,76 @@ public final class PBRVertexFormats {
 """,
         "OutlineVertexConsumer setLineWidth",
     )
+    composite_code = """    private record CompositeVertexConsumer(VertexConsumer first, VertexConsumer second)
+        implements VertexConsumer {
+        @Override
+        public VertexConsumer addVertex(float x, float y, float z) {
+            first.addVertex(x, y, z);
+            second.addVertex(x, y, z);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setColor(int red, int green, int blue, int alpha) {
+            first.setColor(red, green, blue, alpha);
+            second.setColor(red, green, blue, alpha);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setColor(int argb) {
+            first.setColor(argb);
+            second.setColor(argb);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv(float u, float v) {
+            first.setUv(u, v);
+            second.setUv(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv1(int u, int v) {
+            first.setUv1(u, v);
+            second.setUv1(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv2(int u, int v) {
+            first.setUv2(u, v);
+            second.setUv2(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv3(float u, float v) {
+            first.setUv3(u, v);
+            second.setUv3(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setNormal(float x, float y, float z) {
+            first.setNormal(x, y, z);
+            second.setNormal(x, y, z);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setLineWidth(float lineWidth) {
+            first.setLineWidth(lineWidth);
+            second.setLineWidth(lineWidth);
+            return this;
+        }
+    }
+"""
+    if not source.endswith("}\\n"):
+        raise ValueError("StorageOutlineVertexConsumerProvider must end with a class brace and newline")
+    source = source[:-2] + "\\n" + composite_code + "}\\n"
+
     path.write_text(source, encoding="utf-8")
 
     print(
