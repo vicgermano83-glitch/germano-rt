@@ -28,11 +28,10 @@ public class CategoryVideoOptionEntry extends OptionsList.Entry {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context, int index, int y, int x, int entryWidth,
-        int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+    public void extractContent(GuiGraphicsExtractor context, int mouseX, int mouseY, boolean hovered, float tickDelta) {
         context.text(
-            this.client.font, this.text, parent.getWidth() / 2 - this.textWidth / 2,
-            y + entryHeight - 9 - 1, CommonColors.WHITE
+            this.client.font, this.text, getContentXMiddle() - this.textWidth / 2,
+            getContentY() + getContentHeight() - 10, CommonColors.WHITE
         );
     }
 

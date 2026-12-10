@@ -1,6 +1,5 @@
 package com.radiance.client.gui;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.radiance.Radiance;
 import com.radiance.client.pipeline.Module;
 import com.radiance.client.pipeline.Pipeline;
@@ -11,7 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.Font;\nimport net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractSliderButton;
@@ -20,7 +19,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
-import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
@@ -626,7 +625,6 @@ final class AttributeWidgetUtil {
         EditBox tf = new EditBox(textRenderer, 0, 0, width, 20, Component.empty());
         tf.setMaxLength(64);
         tf.setValue(cfg.value == null ? "" : cfg.value);
-        tf.setFilter(s -> s.isEmpty() || s.equals("-") || s.matches("-?\\d+"));
         tf.setResponder(text -> {
             if (isStrictInt(text)) {
                 Pipeline.setAttributeValue(module, cfg, text);
@@ -640,10 +638,6 @@ final class AttributeWidgetUtil {
         EditBox tf = new EditBox(textRenderer, 0, 0, width, 20, Component.empty());
         tf.setMaxLength(64);
         tf.setValue(cfg.value == null ? "" : cfg.value);
-        tf.setFilter(
-            s -> s.isEmpty() || s.equals("-") || s.equals(".") || s.equals("-.") || s.matches(
-                "-?\\d+")
-                || s.matches("-?\\d+\\.") || s.matches("-?\\d*\\.\\d+"));
         tf.setResponder(text -> {
             if (isStrictFloat(text)) {
                 Pipeline.setAttributeValue(module, cfg, text);
@@ -695,10 +689,6 @@ final class AttributeWidgetUtil {
         EditBox tf = new EditBox(textRenderer, 0, 0, width, 20, Component.empty());
         tf.setMaxLength(32);
         tf.setValue(trimFloat(v));
-        tf.setFilter(
-            s -> s.isEmpty() || s.equals("-") || s.equals(".") || s.equals("-.") || s.matches(
-                "-?\\d+")
-                || s.matches("-?\\d+\\.") || s.matches("-?\\d*\\.\\d+"));
         return tf;
     }
 
@@ -863,7 +853,7 @@ final class AttributeWidgetUtil {
         void syncFromConfig();
     }
 
-    private static class ResetIconButton extends Button {
+    private static class ResetIconButton extends Button.Plain {
 
         private ResetIconButton(int x, int y, int width, int height, String tooltipKey,
             OnPress onPress) {
@@ -872,23 +862,16 @@ final class AttributeWidgetUtil {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-            super.extractWidgetRenderState(context, mouseX, mouseY, delta);
+        protected void extractContents(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+            super.extractContents(context, mouseX, mouseY, delta);
 
             int iconSize = Math.round(Math.min(getWidth(), getHeight()) * RESET_ICON_SIZE_RATIO);
             int iconX = getX() + (getWidth() - iconSize) / 2;
             int iconY = getY() + (getHeight() - iconSize) / 2;
-            int color = active ? 0xFFFFFFFF : 0xFFA0A0A0;
 
-            RenderSystem.setShaderColor(
-                ((color >> 16) & 0xFF) / 255f,
-                ((color >> 8) & 0xFF) / 255f,
-                (color & 0xFF) / 255f,
-                ((color >> 24) & 0xFF) / 255f);
             context.blit(RenderPipelines.GUI_TEXTURED, RESET_TEX, iconX, iconY, 0, 0,
                 iconSize, iconSize, RESET_TEXTURE_SIZE, RESET_TEXTURE_SIZE, RESET_TEXTURE_SIZE,
                 RESET_TEXTURE_SIZE);
-            RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
         }
     }
 
@@ -911,7 +894,7 @@ final class AttributeWidgetUtil {
         }
 
         @Override
-        public void onPress() {
+        public void onPress(InputWithModifiers input) {
             boolean changed = resetAttributeToDefault(module, cfg);
             syncValueWidgetsFromConfig(valueWidgets, cfg, module);
             syncVisibility(visible || active);
@@ -927,7 +910,7 @@ final class AttributeWidgetUtil {
         }
     }
 
-    private static class EnumAttributeButton extends Button implements ConfigValueWidget {
+    private static class EnumAttributeButton extends Button.Plain implements ConfigValueWidget {
 
         private final Module module;
         private final AttributeConfig cfg;
@@ -947,7 +930,7 @@ final class AttributeWidgetUtil {
         }
 
         @Override
-        public void onPress() {
+        public void onPress(InputWithModifiers input) {
             int nextIndex = nextSelectableIndex();
             if (nextIndex < 0) {
                 return;
@@ -960,9 +943,9 @@ final class AttributeWidgetUtil {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        protected void extractContents(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
             syncFromConfig();
-            super.extractWidgetRenderState(context, mouseX, mouseY, delta);
+            super.extractContents(context, mouseX, mouseY, delta);
         }
 
         @Override

@@ -15,13 +15,16 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -160,7 +163,7 @@ public class RenderPipelineScreen extends Screen {
             }).bounds(toggleX, 6, toggleW, 20).build());
 
         addRenderableWidget(Button.builder(Component.translatable(RENDER_PIPELINE_SCREEN_SHADER_PACK),
-                button -> Minecraft.getInstance().setScreen(new ShaderPackScreen(this)))
+                button -> Minecraft.getInstance().gui.setScreen(new ShaderPackScreen(this)))
             .bounds(shaderPackX, 6, shaderPackW, 20)
             .build());
 
@@ -277,7 +280,7 @@ public class RenderPipelineScreen extends Screen {
 
         rebuildFuture.join();
         rebuildFuture = null;
-        Minecraft.getInstance().setScreen(parent);
+        Minecraft.getInstance().gui.setScreen(parent);
     }
 
     @Override
@@ -771,7 +774,11 @@ public class RenderPipelineScreen extends Screen {
 
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x() / GLOBAL_SCALE;
+        double mouseY = event.y() / GLOBAL_SCALE;
+        int button = event.button();
+        MouseButtonEvent scaledEvent = new MouseButtonEvent(mouseX, mouseY, event.buttonInfo());
         if (isRebuilding()) {
             return true;
         }
@@ -786,7 +793,7 @@ public class RenderPipelineScreen extends Screen {
         draggedNode = null;
 
         if (mouseY < HEADER_HEIGHT) {
-            return super.mouseClicked(mouseX, mouseY, button);
+            return super.mouseClicked(scaledEvent, doubleClick);
         }
 
         if (mode == Mode.PRESET) {
@@ -807,7 +814,7 @@ public class RenderPipelineScreen extends Screen {
                     presetContentHeight());
                 return true;
             }
-            return super.mouseClicked(mouseX, mouseY, button);
+            return super.mouseClicked(scaledEvent, doubleClick);
         }
 
         for (ModuleNode node : nodes) {
@@ -817,7 +824,7 @@ public class RenderPipelineScreen extends Screen {
             }
 
             if (button == 0 && isGearClicked(node, mouseX, mouseY)) {
-                Minecraft.getInstance()
+                Minecraft.getInstance().gui
                     .setScreen(new ModuleAttributeScreen(this, node.module));
                 return true;
             }
@@ -879,7 +886,7 @@ public class RenderPipelineScreen extends Screen {
             return true;
         }
 
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(scaledEvent, doubleClick);
     }
 
     @Override
@@ -899,8 +906,11 @@ public class RenderPipelineScreen extends Screen {
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX,
-        double deltaY) {
+    public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
+        double mouseX = event.x() / GLOBAL_SCALE;
+        double mouseY = event.y() / GLOBAL_SCALE;
+        int button = event.button();
+        MouseButtonEvent scaledEvent = new MouseButtonEvent(mouseX, mouseY, event.buttonInfo());
         if (isRebuilding()) {
             return true;
         }
@@ -915,8 +925,7 @@ public class RenderPipelineScreen extends Screen {
                     presetContentHeight());
                 return true;
             }
-            return super.mouseDragged(mouseX, mouseY, button, deltaX / GLOBAL_SCALE,
-                deltaY / GLOBAL_SCALE);
+            return super.mouseDragged(scaledEvent, deltaX / GLOBAL_SCALE, deltaY / GLOBAL_SCALE);
         }
 
         if (super.mouseDragged(mouseX, mouseY, button, deltaX / GLOBAL_SCALE,
@@ -946,7 +955,11 @@ public class RenderPipelineScreen extends Screen {
 
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+    public boolean mouseReleased(MouseButtonEvent event) {
+        double mouseX = event.x() / GLOBAL_SCALE;
+        double mouseY = event.y() / GLOBAL_SCALE;
+        int button = event.button();
+        MouseButtonEvent scaledEvent = new MouseButtonEvent(mouseX, mouseY, event.buttonInfo());
         if (isRebuilding()) {
             return true;
         }
@@ -962,7 +975,7 @@ public class RenderPipelineScreen extends Screen {
         lastMouseX = mouseX;
         lastMouseY = mouseY;
 
-        boolean handled = super.mouseReleased(mouseX, mouseY, button);
+        boolean handled = super.mouseReleased(scaledEvent);
 
         draggedNode = null;
         isPanning = false;
@@ -971,19 +984,19 @@ public class RenderPipelineScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(KeyEvent event) {
         if (isRebuilding()) {
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     @Override
-    public boolean charTyped(char chr, int modifiers) {
+    public boolean charTyped(CharacterEvent event) {
         if (isRebuilding()) {
             return true;
         }
-        return super.charTyped(chr, modifiers);
+        return super.charTyped(event);
     }
 
 
