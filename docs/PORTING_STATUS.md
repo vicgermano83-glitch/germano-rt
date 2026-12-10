@@ -44,7 +44,7 @@ As versões devem ser verificadas novamente antes de uma atualização futura.
 - [x] Acionar o diagnóstico pelo evento Fabric `ClientLifecycleEvents.CLIENT_STARTED`.
 - [x] Registrar tamanho em pixels, flags da janela e extensões SDL3 exigidas pelo Vulkan.
 
-### Fase 3 — instância, superfície, dispositivo e swapchain Vulkan (Beta 1)
+### Fase 3 — instância, superfície, dispositivo e swapchain Vulkan (diagnóstico experimental Beta 1)
 
 - [x] Confirmar que o handle Java corresponde à janela SDL3 esperada.
 - [x] Confirmar `SDL_WINDOW_VULKAN` e validar as extensões reportadas.
@@ -54,7 +54,7 @@ As versões devem ser verificadas novamente antes de uma atualização futura.
 - [x] Criar `VkDevice` e obter as filas gráficas e de apresentação.
 - [x] Consultar capacidades, formatos e modos de apresentação da superfície.
 - [x] Criar uma janela auxiliar SDL3 Vulkan oculta, separada da janela nativa do Minecraft.
-- [x] Criar e destruir uma swapchain de diagnóstico nessa janela auxiliar e enumerar suas imagens `VkImage`.
+- [x] Implementar e testar a swapchain de diagnóstico em janela auxiliar; no Beta 1.1, esse teste fica desativado por padrão.
 - [ ] Criar image views e recursos de sincronização.
 - [ ] Adquirir uma imagem e submeter comandos Vulkan.
 - [ ] Apresentar um frame de teste sem substituir ainda o renderizador vanilla.
@@ -67,9 +67,14 @@ As versões devem ser verificadas novamente antes de uma atualização futura.
 - Auditar a licença dos shaders antes de importar fontes externas.
 - Testar primeiro em mundo vazio; depois com entidades, resource packs e mods.
 
-## Limite da Beta 1
+## Beta 1.1 — Stability Fix
 
-A Beta 1 cria a `VkInstance` e a superfície SDL3 do Minecraft para diagnóstico, seleciona a GPU e cria um `VkDevice` compatível com essa superfície. Para testar a swapchain sem disputar a janela nativa do jogo, cria também uma janela SDL3 auxiliar oculta e separada, com sua própria superfície, dispositivo e `VkSwapchainKHR`; enumera as imagens `VkImage` dessa swapchain auxiliar. **Ainda não adquire imagens, não submete comandos, não apresenta frames e não ativa Ray Tracing nem DLSS.** O renderizador e a swapchain originais do Minecraft continuam ativos. O próximo teste deve confirmar a criação da swapchain auxiliar, a quantidade e extensão das imagens e a limpeza ordenada no log do Minecraft 26.3.
+O log da Beta 1 registrou a criação da instância/superfície Vulkan de diagnóstico, a seleção da RTX 3050 e a criação de uma swapchain auxiliar oculta com três imagens. Apesar desse marco técnico, o usuário observou a tela praticamente preta e encerrou o processo à força. O trecho disponível não identifica uma exceção fatal do Germano RTX nem comprova qual componente causou a falha visual.
+
+Na Beta 1.1, o caminho padrão só carrega a biblioteca JNI empacotada. Não consulta a janela SDL3, não cria instâncias/superfícies/dispositivos extras, não abre janela auxiliar e não cria swapchain no startup normal. O diagnóstico da Beta 1 permanece disponível apenas com a propriedade JVM `-Dgermanort.enableVulkanDiagnostics=true`.
+
+**Objetivo desta revisão:** recuperar a inicialização com o mínimo de interferência no renderer Vulkan do Minecraft e fazer a investigação da regressão em sessões explicitamente controladas. A compilação bem-sucedida ainda precisa ser seguida pelo teste visual do usuário.
+
 
 ## Referências técnicas consultadas
 
