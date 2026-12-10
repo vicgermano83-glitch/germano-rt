@@ -195,6 +195,23 @@ public final class NativeRendererBridge {
         return nativeCreateVulkanImageViews(vkInstanceHandle, vkDeviceHandle, format, imageHandles);
     }
 
+    /**
+     * Resolves both VkImageView JNI entry points without creating Vulkan objects.
+     * The create call is deliberately supplied invalid arguments and must be
+     * rejected by the native implementation before any Vulkan call is made.
+     */
+    public static void verifyImageViewJniLinkage() {
+        requireLoaded();
+        try {
+            nativeCreateVulkanImageViews(0L, 0L, 0, null);
+            throw new IllegalStateException(
+                "The native image-view linkage probe unexpectedly accepted invalid handles.");
+        } catch (IllegalArgumentException expected) {
+            // Expected: the native method was found and executed its argument guard.
+        }
+        nativeDestroyVulkanImageViews(0L, 0L, null);
+    }
+
     /** Destroys diagnostic image views before their parent swapchain and device. */
     public static void destroyVulkanImageViews(
         long vkInstanceHandle, long vkDeviceHandle, long[] imageViewHandles
