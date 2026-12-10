@@ -512,6 +512,18 @@ public class PBRVertexConsumer implements VertexConsumer {
     }
 
     @Override
+    public VertexConsumer setColor(int argb) {
+        return this.setColor((argb >>> 16) & 0xFF, (argb >>> 8) & 0xFF,
+            argb & 0xFF, (argb >>> 24) & 0xFF);
+    }
+
+    @Override
+    public VertexConsumer setColor(int argb) {
+        return this.setColor((argb >>> 16) & 0xFF, (argb >>> 8) & 0xFF,
+            argb & 0xFF, (argb >>> 24) & 0xFF);
+    }
+
+    @Override
     public VertexConsumer setColor(int red, int green, int blue, int alpha) {
         setPackedFlag(USE_COLOR_LAYER_BIT);
 
@@ -645,6 +657,18 @@ public class PBRVertexConsumer implements VertexConsumer {
         }
 
         @Override
+        public VertexConsumer setColor(int argb) {
+            delegate.setColor(argb);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setColor(int argb) {
+            delegate.setColor(argb);
+            return this;
+        }
+
+        @Override
         public VertexConsumer setColor(int red, int green, int blue, int alpha) {
             delegate.setColor(red, green, blue, alpha);
             return this;
@@ -732,6 +756,18 @@ public class PBRVertexConsumer implements VertexConsumer {
             this.y = y;
             this.z = z;
             delegate.vertex(x, y, z, this.glintTextureID);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setColor(int argb) {
+            delegate.setColor(argb);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setColor(int argb) {
+            delegate.setColor(argb);
             return this;
         }
 

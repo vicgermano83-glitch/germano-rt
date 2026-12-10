@@ -20,7 +20,6 @@ public class StorageOutlineVertexConsumerProvider {
         this.parent = parent;
     }
 
-    @Override
     public VertexConsumer getBuffer(RenderType renderLayer) {
         if (renderLayer.isOutline()) {
             VertexConsumer vertexConsumer = this.parent.getBuffer(renderLayer);
