@@ -2,14 +2,13 @@ package dev.vicgermano.germanort.nativebridge;
 
 /**
  * Owns the diagnostic Vulkan instance and SDL3 surface associated with
- * Minecraft's window. A separate hidden helper window is used for swapchain
- * tests so the game's own native window is never assigned a second swapchain.
+ * Minecraft's window. Isolated swapchain diagnostics are owned separately and
+ * must use their own helper-window instance.
  */
 public final class VulkanProbe implements AutoCloseable {
     private final long instanceHandle;
     private final long surfaceHandle;
     private VulkanDeviceProbe deviceProbe;
-    private VulkanIsolatedSwapchainProbe isolatedSwapchainProbe;
     private boolean closed;
 
     private VulkanProbe(long instanceHandle, long surfaceHandle) {
@@ -36,31 +35,12 @@ public final class VulkanProbe implements AutoCloseable {
         return deviceProbe;
     }
 
-    public synchronized VulkanIsolatedSwapchainProbe createIsolatedSwapchainProbe() {
-        if (closed) throw new IllegalStateException("The Vulkan probe is already closed.");
-        if (isolatedSwapchainProbe == null) {
-            isolatedSwapchainProbe = VulkanIsolatedSwapchainProbe.create(instanceHandle);
-        }
-        return isolatedSwapchainProbe;
-    }
-
     @Override
     public synchronized void close() {
         if (closed) return;
         closed = true;
         RuntimeException runtimeFailure = null;
         LinkageError linkageFailure = null;
-
-        if (isolatedSwapchainProbe != null) {
-            try {
-                isolatedSwapchainProbe.close();
-            } catch (RuntimeException error) {
-                runtimeFailure = error;
-            } catch (LinkageError error) {
-                linkageFailure = error;
-            }
-            isolatedSwapchainProbe = null;
-        }
 
         if (deviceProbe != null) {
             try {
