@@ -18,6 +18,18 @@ RESOURCE_LOCATION_TOKEN = re.compile(
     r"(?<![A-Za-z0-9_$])ResourceLocation(?![A-Za-z0-9_$])"
 )
 
+# Verified 26.3 package moves from the RenderPearl migration primer.
+PACKAGE_MAPPINGS = (
+    (
+        "com.mojang.blaze3d.vertex.VertexFormat",
+        "com.mojang.renderpearl.api.vertex.VertexFormat",
+    ),
+    (
+        "net.minecraft.client.renderer.RenderType",
+        "net.minecraft.client.renderer.rendertype.RenderType",
+    ),
+)
+
 
 def main() -> int:
     parser = argparse.ArgumentParser()
@@ -31,13 +43,27 @@ def main() -> int:
 
     files_changed = 0
     replacements = 0
+    package_counts = {old: 0 for old, _ in PACKAGE_MAPPINGS}
     for java_file in sorted(root.rglob("*.java")):
         original = java_file.read_text(encoding="utf-8")
         updated, count = RESOURCE_LOCATION_TOKEN.subn("Identifier", original)
         if count:
+            replacements += count
+        for old_package, new_package in PACKAGE_MAPPINGS:
+            package_count = updated.count(old_package)
+            if package_count:
+                updated = updated.replace(old_package, new_package)
+                package_counts[old_package] += package_count
+        if updated != original:
             java_file.write_text(updated, encoding="utf-8")
             files_changed += 1
-            replacements += count
+
+    if any(count == 0 for count in package_counts.values()):
+        print(
+            f"Expected verified RenderPearl package moves were not found: {package_counts}",
+            file=sys.stderr,
+        )
+        return 1
 
     if replacements == 0:
         print("No ResourceLocation references found; refusing a silent no-op.", file=sys.stderr)
@@ -102,6 +128,10 @@ def main() -> int:
     print(
         "Applied verified 26.3 rename: "
         f"ResourceLocation -> Identifier ({replacements} references in {files_changed} Java files)."
+    )
+    print(
+        "Applied verified RenderPearl package moves: "
+        f"{package_counts}."
     )
     print("No renderer API signatures or mixin injection targets were guessed or rewritten.")
     return 0
