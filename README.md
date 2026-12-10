@@ -2,21 +2,24 @@
 
 Projeto independente de renderização para **Minecraft Java 26.3 + Fabric**.
 
-> **Estado desta branch:** base do mod configurada. O núcleo Vulkan/Ray Tracing ainda não foi integrado; este código apenas confirma a inicialização do mod e mantém o renderizador vanilla ativo.
+> **Estado desta branch:** bootstrap Fabric configurado. O núcleo Vulkan/Ray Tracing ainda não foi integrado; o mod registra a inicialização e mantém o renderizador vanilla ativo.
 
 ## Alvo de desenvolvimento
 
 - Minecraft Java: **26.3**
 - Java: **25**
-- Gradle: **9.6.0**
-- Fabric Loom: **1.17.21**, usando o plugin `net.fabricmc.fabric-loom` para versões não-obfuscadas
-- Fabric Loader: **0.20.1** para compilar; o metadata aceita **0.19.5 ou superior**
+- Gradle Wrapper: **9.8.2**
+- Fabric Loom: **1.19-SNAPSHOT**, com o plugin `net.fabricmc.fabric-loom` para versões não-obfuscadas
+- Fabric Loader: **0.20.1**
+- Fabric API: **0.169.0+26.3**
 
-O projeto não declara dependência do mod Radiance e ainda não importa classes dele. A intenção é portar e adaptar os componentes necessários para o próprio namespace `dev.vicgermano.germanort`, sem exigir que o jogador instale o Radiance.
+As versões acima acompanham o template oficial do Fabric para a branch 26.3 consultado em dezembro de 2026. Confirme novamente o template antes de atualizar a toolchain no futuro.
+
+O projeto não declara dependência do mod Radiance e não importa classes dele. O objetivo é portar e adaptar os componentes necessários para o namespace próprio `dev.vicgermano.germanort`, sem exigir que o jogador instale Radiance.
 
 ## Compilar
 
-É necessário ter o JDK 25 e Gradle 9.6.0 instalados. Na raiz do projeto:
+É necessário ter o JDK 25 e Gradle 9.8.2 (ou usar o Gradle Wrapper quando os scripts forem adicionados). Na raiz do projeto:
 
 ```bash
 gradle build
@@ -30,22 +33,24 @@ Para abrir o ambiente de desenvolvimento:
 gradle runClient
 ```
 
-## O que já existe
+## Estado atual
 
-- Projeto Fabric separado, com ID `germanort`.
-- Entrypoint exclusivo do cliente.
-- Configuração de build para Minecraft 26.3 e Java 25.
-- Mensagem de inicialização que deixa claro que o backend nativo ainda não está conectado.
+- Projeto Fabric independente com ID `germanort`.
+- Source sets separados para código comum e código exclusivo do cliente.
+- Configuração para Minecraft 26.3, Java 25 e toolchain atual do Fabric.
+- Entrypoint de cliente sem substituição do renderizador vanilla.
+- Nenhuma DLL/SO do Radiance é carregada.
+- Backend Vulkan/Ray Tracing ainda não conectado.
 
 ## Próximas etapas
 
-1. Confirmar que o mod inicia em uma instância limpa de 26.3.
-2. Portar a camada Java de integração de renderização para 26.3.
-3. Construir o backend nativo Vulkan/C++ e ligá-lo ao mod via JNI.
-4. Adaptar os shaders e os materiais do Germano RTX ao novo backend.
-5. Testar compatibilidade e desempenho na RTX 3050.
+1. Mapear e portar a camada Java de integração sem reaproveitar hooks incompatíveis.
+2. Criar o backend nativo próprio, adaptado ao SDL3 usado pelo Minecraft 26.3.
+3. Ligar Java e C++ via JNI e só então ativar os hooks de renderização.
+4. Adaptar shaders, materiais, iluminação e pós-processamento.
+5. Validar em mundo vazio e depois com entidades, resource packs e mods.
 
-Consulte [docs/PORTING_STATUS.md](docs/PORTING_STATUS.md) e [native/README.md](native/README.md) antes de avançar para o backend.
+Consulte [docs/PORTING_STATUS.md](docs/PORTING_STATUS.md), [docs/RENDERER_BRIDGE_DESIGN.md](docs/RENDERER_BRIDGE_DESIGN.md) e [native/README.md](native/README.md).
 
 ## Nota importante
 
