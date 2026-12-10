@@ -38,3 +38,52 @@ jobs:
 
       - name: Compile and package
         run: gradle --no-daemon build
+
+  native-check:
+    name: Native SDL3 bridge / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+
+      - name: Set up Java 25 for JNI
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Configure native build (Linux)
+        if: runner.os == 'Linux'
+        run: cmake -S native -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Configure native build (Windows)
+        if: runner.os == 'Windows'
+        run: cmake -S native -B build-native -A x64
+
+      - name: Build native bridge (Linux)
+        if: runner.os == 'Linux'
+        run: cmake --build build-native --parallel
+
+      - name: Build native bridge (Windows)
+        if: runner.os == 'Windows'
+        run: cmake --build build-native --config Release --parallel
+
+      - name: Upload Linux native library
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: germanort-linux-x64
+          path: build-native/libgermanort.so
+          if-no-files-found: error
+
+      - name: Upload Windows native library
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: germanort-windows-x64
+          path: build-native/Release/germanort.dll
+          if-no-files-found: error
