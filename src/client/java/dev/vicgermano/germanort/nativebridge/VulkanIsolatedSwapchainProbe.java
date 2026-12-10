@@ -10,6 +10,7 @@ public final class VulkanIsolatedSwapchainProbe implements AutoCloseable {
     private final long surfaceHandle;
     private final VulkanDeviceProbe deviceProbe;
     private final VulkanSwapchainProbe swapchainProbe;
+    private final VulkanImageViewProbe imageViewProbe;
     private boolean closed;
 
     private VulkanIsolatedSwapchainProbe(
@@ -17,13 +18,15 @@ public final class VulkanIsolatedSwapchainProbe implements AutoCloseable {
         long windowHandle,
         long surfaceHandle,
         VulkanDeviceProbe deviceProbe,
-        VulkanSwapchainProbe swapchainProbe
+        VulkanSwapchainProbe swapchainProbe,
+        VulkanImageViewProbe imageViewProbe
     ) {
         this.instanceHandle = instanceHandle;
         this.windowHandle = windowHandle;
         this.surfaceHandle = surfaceHandle;
         this.deviceProbe = deviceProbe;
         this.swapchainProbe = swapchainProbe;
+        this.imageViewProbe = imageViewProbe;
     }
 
     public static VulkanIsolatedSwapchainProbe create(long instanceHandle) {
@@ -39,6 +42,7 @@ public final class VulkanIsolatedSwapchainProbe implements AutoCloseable {
         long surface = 0L;
         VulkanDeviceProbe device = null;
         VulkanSwapchainProbe swapchain = null;
+        VulkanImageViewProbe imageViews = null;
         try {
             surface = NativeRendererBridge.createVulkanSurface(window, instanceHandle);
             if (surface == 0L) {
@@ -56,10 +60,19 @@ public final class VulkanIsolatedSwapchainProbe implements AutoCloseable {
                 device.presentQueueFamilyIndex()
             );
 
+            imageViews = VulkanImageViewProbe.create(
+                instanceHandle, device.deviceHandle(), swapchain.format(), swapchain.imageHandles()
+            );
+
             return new VulkanIsolatedSwapchainProbe(
-                instanceHandle, window, surface, device, swapchain
+                instanceHandle, window, surface, device, swapchain, imageViews
             );
         } catch (RuntimeException | LinkageError failure) {
+            if (imageViews != null) {
+                try { imageViews.close(); } catch (RuntimeException | LinkageError cleanup) {
+                    failure.addSuppressed(cleanup);
+                }
+            }
             if (swapchain != null) {
                 try { swapchain.close(); } catch (RuntimeException | LinkageError cleanup) {
                     failure.addSuppressed(cleanup);
@@ -96,6 +109,10 @@ public final class VulkanIsolatedSwapchainProbe implements AutoCloseable {
         return swapchainProbe;
     }
 
+    public VulkanImageViewProbe imageViewProbe() {
+        return imageViewProbe;
+    }
+
     @Override
     public synchronized void close() {
         if (closed) return;
@@ -103,6 +120,14 @@ public final class VulkanIsolatedSwapchainProbe implements AutoCloseable {
 
         RuntimeException runtimeFailure = null;
         LinkageError linkageFailure = null;
+
+        try {
+            imageViewProbe.close();
+        } catch (RuntimeException error) {
+            runtimeFailure = error;
+        } catch (LinkageError error) {
+            linkageFailure = error;
+        }
 
         try {
             swapchainProbe.close();
