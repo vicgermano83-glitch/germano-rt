@@ -14,14 +14,22 @@ import org.slf4j.LoggerFactory;
 
 import java.util.List;
 
-/** Client entrypoint for Germano RTX's SDL3/Vulkan diagnostic backend. */
+/**
+ * Client entrypoint for Germano RTX.
+ *
+ * Stable mode loads the bundled JNI library but deliberately performs no
+ * additional SDL3 or Vulkan operations during Minecraft startup. The
+ * experimental diagnostics remain available behind an explicit JVM flag.
+ */
 public final class GermanoRtClient implements ClientModInitializer {
     private static final Logger LOGGER = LoggerFactory.getLogger("Germano RTX");
+    private static final String DIAGNOSTICS_PROPERTY = "germanort.enableVulkanDiagnostics";
     private static VulkanProbe vulkanProbe;
 
     @Override
     public void onInitializeClient() {
-        LOGGER.info("Germano RTX bootstrap loaded for Minecraft 26.3.");
+        LOGGER.info("Germano RTX Beta 1.1 Stability Fix loaded for Minecraft 26.3.");
+
         if (NativeRendererBridge.loadBundled(FabricLoader.getInstance().getGameDir())) {
             LOGGER.info("Germano RTX native bridge loaded successfully.");
         } else {
@@ -29,9 +37,20 @@ public final class GermanoRtClient implements ClientModInitializer {
                 NativeRendererBridge.getLoadError());
         }
 
-        ClientLifecycleEvents.CLIENT_STARTED.register(client -> inspectSdlWindow());
-        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> closeVulkanProbe());
-        LOGGER.info("Germano RTX Beta 1 diagnostic mode: Minecraft keeps its own renderer and swapchain; the separate helper test does not present frames.");
+        if (Boolean.getBoolean(DIAGNOSTICS_PROPERTY)) {
+            ClientLifecycleEvents.CLIENT_STARTED.register(client -> inspectSdlWindow());
+            ClientLifecycleEvents.CLIENT_STOPPING.register(client -> closeVulkanProbe());
+            LOGGER.warn(
+                "Germano RTX experimental SDL3/Vulkan diagnostics are ENABLED by -D{}. "
+                    + "These diagnostics are not part of the default stable startup path.",
+                DIAGNOSTICS_PROPERTY
+            );
+        } else {
+            LOGGER.info(
+                "Germano RTX safe mode: no extra SDL3 windows, Vulkan instances, surfaces, devices, "
+                    + "or swapchains will be created. Minecraft retains full control of rendering."
+            );
+        }
     }
 
     private static void inspectSdlWindow() {
@@ -72,14 +91,14 @@ public final class GermanoRtClient implements ClientModInitializer {
             VulkanDeviceProbe helperDevice = isolated.deviceProbe();
             VulkanSwapchainProbe swapchain = isolated.swapchainProbe();
             LOGGER.info(
-                "Germano RTX Beta 1 isolated hidden SDL3 swapchain test passed: GPU={} VkSwapchainKHR=0x{} images={} extent={}x{} format={} colorSpace={} presentMode={} usage=0x{}. No image was acquired and no frame was presented to either window.",
+                "Germano RTX experimental isolated hidden SDL3 swapchain test passed: GPU={} VkSwapchainKHR=0x{} images={} extent={}x{} format={} colorSpace={} presentMode={} usage=0x{}. No image was acquired and no frame was presented to either window.",
                 helperDevice.description(), Long.toHexString(swapchain.swapchainHandle()),
                 swapchain.imageCount(), swapchain.width(), swapchain.height(),
                 swapchain.format(), swapchain.colorSpace(), swapchain.presentMode(),
                 Integer.toHexString(swapchain.imageUsage())
             );
         } catch (RuntimeException | LinkageError error) {
-            LOGGER.warn("Germano RTX Beta 1 could not initialize its isolated diagnostic Vulkan swapchain. Vanilla rendering is unchanged.", error);
+            LOGGER.warn("Germano RTX experimental Vulkan diagnostics failed. Vanilla rendering is unchanged.", error);
         }
     }
 
@@ -89,9 +108,9 @@ public final class GermanoRtClient implements ClientModInitializer {
         if (probe == null) return;
         try {
             probe.close();
-            LOGGER.info("Germano RTX Beta 1 helper swapchain/device/window and Minecraft device/surface/instance cleaned up in dependency order.");
+            LOGGER.info("Germano RTX experimental diagnostic resources cleaned up in dependency order.");
         } catch (RuntimeException | LinkageError error) {
-            LOGGER.warn("Germano RTX Beta 1 could not cleanly destroy its diagnostic Vulkan resources.", error);
+            LOGGER.warn("Germano RTX could not cleanly destroy experimental Vulkan diagnostic resources.", error);
         }
     }
 }
