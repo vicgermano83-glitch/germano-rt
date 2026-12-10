@@ -1,34 +1,57 @@
-# Backend nativo
+# Backend nativo SDL3/Vulkan
 
-O backend ainda não foi incluído nesta branch. A prioridade é definir uma janela de apresentação compatível com SDL3 antes de portar o restante do renderizador.
+Esta pasta contém a primeira ponte JNI independente do Germano RTX.
 
-## Alvo inicial
+## Implementado nesta etapa
 
-- Windows x86-64
-- C++23
-- CMake
-- Visual Studio 2022 / MSVC
-- Vulkan SDK e ferramentas de shader, incluindo `glslangValidator`
-- SDL3 fornecido pelo ambiente de execução do Minecraft 26.3
+- Resolução dinâmica dos símbolos da instância SDL3 já carregada pelo LWJGL.
+- Nenhuma segunda cópia de SDL3 é carregada.
+- Leitura do tamanho em pixels da janela do Minecraft.
+- Verificação da flag `SDL_WINDOW_VULKAN`.
+- Consulta dos nomes de extensões Vulkan necessárias.
+- Criação e destruição de uma `VkSurfaceKHR` a partir de uma `VkInstance` fornecida pelo futuro backend.
 
-## Bloqueio técnico encontrado
+A ponte não cria uma instância nem um dispositivo Vulkan. Isso continuará sendo responsabilidade do backend.
 
-O MCVR de referência usa `GLFWwindow*` no contrato interno de janela e procura os símbolos da biblioteca GLFW carregada pelo LWJGL. O Minecraft 26.3 passou a usar SDL3. Esses tipos e APIs não são intercambiáveis.
+## Requisito de janela
 
-O Germano RTX não deve simplesmente converter o handle da janela SDL3 para `GLFWwindow*`. O backend precisa de uma implementação de superfície Vulkan que use as APIs SDL3, incluindo consulta das extensões necessárias, criação da superfície e sincronização de tamanho.
+`SDL_Vulkan_CreateSurface` exige que a janela tenha sido criada com `SDL_WINDOW_VULKAN`. Para testar esta primeira rota, inicie o Minecraft 26.3 com **Prefer Vulkan** na opção Graphics API e reinicie.
 
-## Ordem de integração
+Se a janela estiver usando OpenGL, a ponte recusa a criação da superfície com uma mensagem clara. Não converte o handle SDL em GLFW e não altera o renderizador vanilla.
 
-1. Definir a abstração de apresentação SDL3.
-2. Criar e testar uma superfície Vulkan SDL3 isolada do jogo.
-3. Definir as declarações JNI próprias do Germano RTX e gerar os cabeçalhos a partir do código Java.
-4. Portar as partes necessárias do MCVR para o backend independente.
-5. Integrar o ciclo de resize, apresentação e shutdown.
-6. Instalar a biblioteca nativa no JAR do Germano RTX.
-7. Tratar falhas de carregamento com fallback seguro para o renderizador vanilla.
+## Build nativo
 
-O backend não deve depender de uma instalação do mod Radiance. A biblioteca final terá nome, símbolos JNI e ciclo de vida próprios.
+Requisitos:
 
-## Licenças
+- CMake 3.24+
+- Compilador C++20 ou mais recente
+- JDK 25 (JNI)
+- Vulkan SDK / Vulkan-Headers
+- Windows: Visual Studio 2022 x64; Linux: GCC ou Clang
 
-O MCVR tem licença principal GPL-3.0, mas seu próprio arquivo de licença lista componentes específicos sob Apache-2.0 e MIT. As exceções e licenças dos submódulos precisam ser preservadas durante a migração. Veja [docs/THIRD_PARTY_NOTICES.md](../docs/THIRD_PARTY_NOTICES.md).
+Linux:
+
+```bash
+cmake -S native -B native/build -DCMAKE_BUILD_TYPE=Release
+cmake --build native/build --parallel
+```
+
+Windows, em um Developer PowerShell do Visual Studio:
+
+```powershell
+cmake -S native -B native/build -A x64
+cmake --build native/build --config Release --parallel
+```
+
+A biblioteca resultante chama-se `germanort` (`germanort.dll` no Windows). Para teste local, coloque-a em `<game directory>/germanort/`.
+
+## Limites atuais
+
+- Ainda não cria `VkInstance` nem `VkDevice`.
+- Ainda não envia frames nem substitui o framebuffer do jogo.
+- A rota inicial requer uma janela SDL3 criada com Vulkan.
+- O fallback para OpenGL precisará de um alvo de apresentação separado, específico por plataforma.
+- A janela SDL pertence ao Minecraft; a ponte não a destrói nem altera seu ciclo de vida.
+- O backend não deve chamar `SDL_Quit` nem descarregar a biblioteca SDL3 do processo.
+
+Ray Tracing, shaders, sincronização e apresentação de frames são etapas seguintes.
