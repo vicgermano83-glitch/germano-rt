@@ -176,6 +176,61 @@ public final class PBRVertexFormats {
         "import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;\n",
     )
     source = source.replace("VertexFormat.Mode", "PrimitiveTopology")
+    source = replace_once(
+        source,
+        """    @Override
+    public VertexConsumer setColor(int red, int green, int blue, int alpha) {
+        setPackedFlag(USE_COLOR_LAYER_BIT);
+
+        long p = beginElement(PBR_COLOR_LAYER);
+        if (p != -1L) {
+            putInt(p, packColorRGBA8(red, green, blue, alpha));
+        }
+        return this;
+    }
+""",
+        """    @Override
+    public VertexConsumer setColor(int argb) {
+        return this.setColor((argb >>> 16) & 0xFF, (argb >>> 8) & 0xFF,
+            argb & 0xFF, (argb >>> 24) & 0xFF);
+    }
+
+    @Override
+    public VertexConsumer setColor(int red, int green, int blue, int alpha) {
+        setPackedFlag(USE_COLOR_LAYER_BIT);
+
+        long p = beginElement(PBR_COLOR_LAYER);
+        if (p != -1L) {
+            putInt(p, packColorRGBA8(red, green, blue, alpha));
+        }
+        return this;
+    }
+""",
+        "PBRVertexConsumer ARGB color overload",
+    )
+    source = replace_at_least(
+        source,
+        """        @Override
+        public VertexConsumer setColor(int red, int green, int blue, int alpha) {
+            delegate.setColor(red, green, blue, alpha);
+            return this;
+        }
+""",
+        """        @Override
+        public VertexConsumer setColor(int argb) {
+            delegate.setColor(argb);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setColor(int red, int green, int blue, int alpha) {
+            delegate.setColor(red, green, blue, alpha);
+            return this;
+        }
+""",
+        2,
+        "PBR glint ARGB forwarding overloads",
+    )
     source = source.replace("VertexFormatElement element", "PBRVertexFormatElements.Element element")
     source = source.replace(
         "format.getElementsMask() & ~PBR_POS.mask()",
@@ -343,6 +398,10 @@ public final class PBRVertexFormats {
     # local Germano collectors and explicitly fan out outline vertices.
     path = vertex_dir / "StorageOutlineVertexConsumerProvider.java"
     source = path.read_text(encoding="utf-8")
+    source = source.replace(
+        "    @Override\n    public VertexConsumer getBuffer(RenderType renderLayer)",
+        "    public VertexConsumer getBuffer(RenderType renderLayer)",
+    )
     source = source.replace(
         "import com.mojang.blaze3d.vertex.VertexMultiConsumer;\n", ""
     )
