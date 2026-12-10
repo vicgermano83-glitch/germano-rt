@@ -1,10 +1,15 @@
 package dev.vicgermano.germanort.nativebridge;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 /**
  * Owns an isolated hidden SDL3 Vulkan window, its surface, device, and
  * diagnostic swapchain. This avoids competing with Minecraft's own swapchain.
  */
 public final class VulkanIsolatedSwapchainProbe implements AutoCloseable {
+    private static final Logger LOGGER = LoggerFactory.getLogger("Germano RTX");
+
     private final long instanceHandle;
     private final long windowHandle;
     private final long surfaceHandle;
@@ -38,6 +43,7 @@ public final class VulkanIsolatedSwapchainProbe implements AutoCloseable {
         if (window == 0L) {
             throw new IllegalStateException("SDL3 returned a null hidden Vulkan window.");
         }
+        LOGGER.info("Germano RTX isolated test stage 1/5 passed: hidden SDL3 Vulkan helper window created.");
 
         long surface = 0L;
         VulkanDeviceProbe device = null;
@@ -48,8 +54,11 @@ public final class VulkanIsolatedSwapchainProbe implements AutoCloseable {
             if (surface == 0L) {
                 throw new IllegalStateException("SDL3 returned a null Vulkan surface for the hidden helper window.");
             }
+            LOGGER.info("Germano RTX isolated test stage 2/5 passed: helper VkSurfaceKHR created.");
 
             device = VulkanDeviceProbe.create(instanceHandle, surface);
+            LOGGER.info("Germano RTX isolated test stage 3/5 passed: helper VkDevice and queues created.");
+
             swapchain = VulkanSwapchainProbe.create(
                 window,
                 instanceHandle,
@@ -59,10 +68,14 @@ public final class VulkanIsolatedSwapchainProbe implements AutoCloseable {
                 device.graphicsQueueFamilyIndex(),
                 device.presentQueueFamilyIndex()
             );
+            LOGGER.info("Germano RTX isolated test stage 4/5 passed: helper VkSwapchainKHR created with {} images.",
+                swapchain.imageCount());
 
             imageViews = VulkanImageViewProbe.create(
                 instanceHandle, device.deviceHandle(), swapchain.format(), swapchain.imageHandles()
             );
+            LOGGER.info("Germano RTX isolated test stage 5/5 passed: created {} VkImageView objects.",
+                imageViews.imageViewCount());
 
             return new VulkanIsolatedSwapchainProbe(
                 instanceHandle, window, surface, device, swapchain, imageViews
