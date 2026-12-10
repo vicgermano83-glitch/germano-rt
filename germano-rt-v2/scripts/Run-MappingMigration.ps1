@@ -128,6 +128,28 @@ foreach ($Entry in $BlockTintOverrides) {
     Write-Host "Override 26.3 aplicado: $TargetPath"
 }
 
+$Python = Get-Command "python" -ErrorAction SilentlyContinue
+if (-not $Python) {
+    throw "Python 3 não encontrado. Instale Python 3 e confirme que 'python' está no PATH para aplicar os ajustes 26.3."
+}
+
+$PostMigrationScripts = @(
+    "scripts/apply_26_3_safe_mappings.py",
+    "scripts/apply_26_3_gui_mappings.py",
+    "scripts/apply_26_3_vertex_format_mappings.py"
+)
+foreach ($RelativeScript in $PostMigrationScripts) {
+    $ScriptPath = Join-Path $ProjectRoot $RelativeScript
+    if (-not (Test-Path $ScriptPath)) {
+        throw "Script de port 26.3 ausente: $ScriptPath"
+    }
+    Write-Host "Aplicando ajustes 26.3: $RelativeScript"
+    & $Python.Source $ScriptPath $OutputDir
+    if ($LASTEXITCODE -ne 0) {
+        throw "A etapa $RelativeScript falhou com código $LASTEXITCODE."
+    }
+}
+
 Write-Host "Migração de mappings gerou $($JavaFiles.Count) arquivos Java."
 Write-Host "Class tweaker convertido: $ResourceTweaker"
 Write-Host "Override 26.3 aplicado: $OverrideTarget"
