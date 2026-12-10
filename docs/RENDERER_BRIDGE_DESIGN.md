@@ -64,3 +64,10 @@ Não ligar hooks que alteram a criação do framebuffer ou o loop de renderizaç
 - Radiance Java RendererProxy: https://github.com/Minecraft-Radiance/Radiance/blob/main/src/main/java/com/radiance/client/proxy/vulkan/RendererProxy.java
 - MCVR JNI RendererProxy: https://github.com/Minecraft-Radiance/MCVR/blob/main/src/core/middleware/com_radiance_client_proxy_vulkan_RendererProxy.cpp
 - MCVR window surface: https://github.com/Minecraft-Radiance/MCVR/blob/main/src/core/vulkan/window_surface.hpp
+
+
+## Estado da Beta 1
+
+A prova diagnóstica percorre o ciclo `VkInstance` → `VkSurfaceKHR` → `VkPhysicalDevice` → `VkDevice`/filas → `VkSwapchainKHR`/imagens. A swapchain usa um formato anunciado pelo driver, extensão em pixels da janela SDL3, uso `VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT` e apresentação FIFO.
+
+A Beta 1 não adquire imagens, não cria image views, não submete comandos nem apresenta frames. Essa separação permite validar capacidades, formatos, suporte de fila e ciclo de vida antes de tocar no loop de renderização do Minecraft. O fechamento segue a ordem inversa: swapchain, dispositivo, superfície e instância.
