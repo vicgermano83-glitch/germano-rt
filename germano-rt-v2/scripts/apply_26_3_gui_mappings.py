@@ -402,6 +402,165 @@ def main() -> int:
 
     sources[relative] = source
 
+    # Older screens not covered by the first extraction pass also use
+    # MouseButtonEvent and the Gui screen manager in 26.3.
+    relative = "com/radiance/client/gui/ModuleAttributeScreen.java"
+    source = sources[relative]
+    source = source.replace(
+        "import net.minecraft.client.gui.GuiGraphicsExtractor;",
+        "import net.minecraft.client.gui.GuiGraphicsExtractor;\nimport net.minecraft.client.input.MouseButtonEvent;",
+    )
+    source = source.replace(
+        "Minecraft.getInstance().setScreen(parent);",
+        "Minecraft.getInstance().gui.setScreen(parent);",
+    )
+    source = replace_once(
+        source,
+        "public boolean mouseClicked(double mouseX, double mouseY, int button) {",
+        "public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {\n"
+        "        double mouseX = event.x();\n        double mouseY = event.y();\n"
+        "        int button = event.button();",
+        "ModuleAttributeScreen mouseClicked",
+    )
+    source = source.replace(
+        "super.mouseClicked(mouseX, mouseY, button);",
+        "super.mouseClicked(event, doubleClick);",
+    )
+    source = replace_once(
+        source,
+        "public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX,\n"
+        "        double deltaY) {",
+        "public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {\n"
+        "        double mouseY = event.y();\n        int button = event.button();",
+        "ModuleAttributeScreen mouseDragged",
+    )
+    source = source.replace(
+        "super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);",
+        "super.mouseDragged(event, deltaX, deltaY);",
+    )
+    source = replace_once(
+        source,
+        "public boolean mouseReleased(double mouseX, double mouseY, int button) {",
+        "public boolean mouseReleased(MouseButtonEvent event) {\n"
+        "        int button = event.button();",
+        "ModuleAttributeScreen mouseReleased",
+    )
+    source = source.replace(
+        "super.mouseReleased(mouseX, mouseY, button);",
+        "super.mouseReleased(event);",
+    )
+    source = re.sub(
+        r"button\s*(==|!=)\s*([01])",
+        lambda m: f"button {m.group(1)} " + ({"0": "1", "1": "3"}[m.group(2)]),
+        source,
+    )
+    sources[relative] = source
+
+    relative = "com/radiance/client/gui/ShaderPackScreen.java"
+    source = sources[relative]
+    source = source.replace(
+        "import net.minecraft.client.gui.GuiGraphicsExtractor;",
+        "import net.minecraft.client.gui.GuiGraphicsExtractor;\nimport net.minecraft.client.input.MouseButtonEvent;",
+    )
+    source = source.replace(
+        "Minecraft.getInstance().setScreen(",
+        "Minecraft.getInstance().gui.setScreen(",
+    )
+    source = source.replace("formatting.isColor()", "formatting.getColor() != null")
+    source = replace_once(
+        source,
+        "public boolean mouseClicked(double mouseX, double mouseY, int button) {\n"
+        "            ShaderPackEntry entry = this.getEntryAtPosition(mouseX, mouseY);",
+        "public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {\n"
+        "            ShaderPackEntry entry = this.getEntryAtPosition(event.x(), event.y());",
+        "ShaderPackListWidget mouseClicked",
+    )
+    source = source.replace(
+        "super.mouseClicked(mouseX, mouseY, button);",
+        "super.mouseClicked(event, doubleClick);",
+    )
+    source = replace_once(
+        source,
+        "public void extractRenderState(GuiGraphicsExtractor context,\n"
+        "                               int index,\n"
+        "                               int y,\n"
+        "                               int x,\n"
+        "                               int entryWidth,\n"
+        "                               int entryHeight,\n"
+        "                               int mouseX,\n"
+        "                               int mouseY,\n"
+        "                               boolean hovered,\n"
+        "                               float tickDelta) {",
+        "public void extractContent(GuiGraphicsExtractor context, int mouseX, int mouseY,\n"
+        "                               boolean hovered, float tickDelta) {",
+        "ShaderPackEntry extractContent",
+    )
+    source = source.replace(
+        "ShaderPackListWidget.this.width / 2,\n"
+        "                    y + entryHeight / 2 - 9 / 2,",
+        "getContentXMiddle(),\n"
+        "                    getContentY() + getContentHeight() / 2 - 9 / 2,",
+    )
+    source = replace_once(
+        source,
+        "public boolean mouseClicked(double mouseX, double mouseY, int button) {\n"
+        "                if (!Pipeline.isShaderPackSelectable(this.choice))",
+        "public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {\n"
+        "                if (!Pipeline.isShaderPackSelectable(this.choice))",
+        "ShaderPackEntry mouseClicked",
+    )
+    sources[relative] = source
+
+    relative = "com/radiance/client/gui/RenderPipelineScreen.java"
+    source = sources[relative]
+    source = replace_once(
+        source,
+        "if (super.mouseDragged(mouseX, mouseY, button, deltaX / GLOBAL_SCALE,\n"
+        "            deltaY / GLOBAL_SCALE)) {",
+        "if (super.mouseDragged(scaledEvent, deltaX / GLOBAL_SCALE,\n"
+        "            deltaY / GLOBAL_SCALE)) {",
+        "RenderPipelineScreen scaled mouseDragged",
+    )
+    source = source.replace(
+        "        mouseX /= GLOBAL_SCALE;\n        mouseY /= GLOBAL_SCALE;\n\n"
+        "        if (mode == Mode.PRESET) {",
+        "        if (mode == Mode.PRESET) {",
+    )
+    source = re.sub(
+        r"button\s*(==|!=)\s*([01])",
+        lambda m: f"button {m.group(1)} " + ({"0": "1", "1": "3"}[m.group(2)]),
+        source,
+    )
+    sources[relative] = source
+
+    # Use CycleableValueSet's vanilla 26.3 button factory, which already
+    # handles instance::get and the current CycleButton.Builder contract.
+    optional_relative = "com/radiance/client/gui/PotentialValuesBasedCallbacksNoValue.java"
+    optional_path = root / optional_relative
+    if not optional_path.is_file():
+        raise FileNotFoundError(f"Expected cycle value set source is missing: {optional_path}")
+    optional_source = optional_path.read_text(encoding="utf-8")
+    old_factory = """    @Override
+    public Function<OptionInstance<T>, AbstractWidget> createButton(
+        TooltipSupplier<T> tooltipFactory, Options gameOptions, int x, int y, int width,
+        Consumer<T> changeCallback) {
+        return option -> CycleButton.<T>builder(option.toString)
+            .withValues(this.valueListSupplier())
+            .withTooltip(tooltipFactory)
+            .withInitialValue(option.get())
+            .displayOnlyValue()
+            .create(x, y, width, 20, option.caption, (button, value) -> {
+                this.valueSetter().set(option, value);
+                gameOptions.save();
+                changeCallback.accept(value);
+            });
+    }
+"""
+    optional_source = replace_once(
+        optional_source, old_factory, "", "PotentialValuesBasedCallbacksNoValue legacy factory"
+    )
+    optional_path.write_text(optional_source, encoding="utf-8")
+
     # SDL-era GUI input now arrives as immutable event records instead of
     # raw GLFW-style argument tuples. Preserve the custom editor's scaling.
     input_imports = (
