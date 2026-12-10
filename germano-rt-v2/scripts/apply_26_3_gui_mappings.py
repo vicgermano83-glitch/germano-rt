@@ -232,6 +232,7 @@ def main() -> int:
     sources[relative] = source
     relative = "com/radiance/client/gui/ShaderPackSettingsScreen.java"
     source = sources[relative].replace("context.drawString(", "context.text(")
+    sources[relative] = source
     # Module attribute screen: use SDL mouse event records and the GUI screen manager.
     relative = "com/radiance/client/gui/ModuleAttributeScreen.java"
     source = sources[relative]
@@ -299,7 +300,27 @@ def main() -> int:
     )
     source = source.replace(
         "formatting.isColor()",
+        "isLegacyColor(formatting)",
+    )
+    source = source.replace(
         "formatting.getColor() != null",
+        "isLegacyColor(formatting)",
+    )
+    color_helper = """    private static boolean isLegacyColor(ChatFormatting formatting) {
+        return switch (formatting) {
+            case BLACK, DARK_BLUE, DARK_GREEN, DARK_AQUA, DARK_RED, DARK_PURPLE,
+                GOLD, GRAY, DARK_GRAY, BLUE, GREEN, AQUA, RED, LIGHT_PURPLE,
+                YELLOW, WHITE -> true;
+            default -> false;
+        };
+    }
+
+"""
+    source = replace_once(
+        source,
+        "    private Component parseLegacyFormattedText(String raw) {",
+        color_helper + "    private Component parseLegacyFormattedText(String raw) {",
+        "ChatFormatting 26.3 color helper",
     )
     source = replace_once(
         source,
