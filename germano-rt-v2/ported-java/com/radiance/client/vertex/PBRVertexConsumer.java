@@ -571,6 +571,12 @@ public class PBRVertexConsumer implements VertexConsumer {
     }
 
     @Override
+    public VertexConsumer setUv3(float u, float v) {
+        // Neither packed Germano PBR format contains a third UV attribute.
+        return this;
+    }
+
+    @Override
     public VertexConsumer setLineWidth(float lineWidth) {
         // This consumer only backs the PBR quad formats; there is no line-width
         // attribute in either layout. Keep the interface contract without
@@ -675,6 +681,12 @@ public class PBRVertexConsumer implements VertexConsumer {
         }
 
         @Override
+        public VertexConsumer setUv3(float u, float v) {
+            delegate.setUv3(u, v);
+            return this;
+        }
+
+        @Override
         public VertexConsumer setLineWidth(float lineWidth) {
             delegate.setLineWidth(lineWidth);
             return this;
@@ -764,6 +776,12 @@ public class PBRVertexConsumer implements VertexConsumer {
                 putInt(p, packHalf2(-vector3f2.x() * this.textureScale,
                     -vector3f2.y() * this.textureScale));
             }
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv3(float u, float v) {
+            delegate.setUv3(u, v);
             return this;
         }
 

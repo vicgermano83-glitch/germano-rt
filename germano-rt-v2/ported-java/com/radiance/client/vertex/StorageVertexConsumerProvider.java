@@ -10,11 +10,10 @@ import java.util.HashMap;
 import java.util.Map;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.rendertype.RenderType;
 
 @Environment(EnvType.CLIENT)
-public class StorageVertexConsumerProvider implements MultiBufferSource {
+public class StorageVertexConsumerProvider {
 
     protected final Map<RenderType, VertexConsumer> pending = new HashMap<>();
     protected final Map<RenderType, ByteBufferBuilder> allocated = new HashMap<>();
@@ -31,7 +30,6 @@ public class StorageVertexConsumerProvider implements MultiBufferSource {
         this.size = size;
     }
 
-    @Override
     public VertexConsumer getBuffer(RenderType renderLayer) {
         VertexConsumer vertexConsumer = this.pending.get(renderLayer);
 
