@@ -3,6 +3,7 @@ package dev.vicgermano.germanort;
 import dev.vicgermano.germanort.nativebridge.NativeRendererBridge;
 import dev.vicgermano.germanort.nativebridge.SdlWindowHandle;
 import dev.vicgermano.germanort.nativebridge.VulkanDeviceProbe;
+import dev.vicgermano.germanort.nativebridge.VulkanIsolatedSwapchainProbe;
 import dev.vicgermano.germanort.nativebridge.VulkanProbe;
 import dev.vicgermano.germanort.nativebridge.VulkanSwapchainProbe;
 import net.fabricmc.api.ClientModInitializer;
@@ -30,7 +31,7 @@ public final class GermanoRtClient implements ClientModInitializer {
 
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> inspectSdlWindow());
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> closeVulkanProbe());
-        LOGGER.info("Germano RTX Beta 1 diagnostic mode: vanilla rendering remains active; no Vulkan frames are presented.");
+        LOGGER.info("Germano RTX Beta 1 diagnostic mode: Minecraft keeps its own renderer and swapchain; the separate helper test does not present frames.");
     }
 
     private static void inspectSdlWindow() {
@@ -42,7 +43,7 @@ public final class GermanoRtClient implements ClientModInitializer {
         try {
             long windowHandle = SdlWindowHandle.current();
             String description = NativeRendererBridge.describeWindow(windowHandle);
-            LOGGER.info("Germano RTX SDL3 window probe: {}", description);
+            LOGGER.info("Germano RTX Minecraft SDL3 window probe: {}", description);
             if (!description.contains("Vulkan-capable=yes")) {
                 LOGGER.warn("Minecraft's SDL3 window is not Vulkan-capable. Select Prefer Vulkan in Graphics settings and restart Minecraft.");
                 return;
@@ -58,25 +59,27 @@ public final class GermanoRtClient implements ClientModInitializer {
 
             VulkanProbe probe = VulkanProbe.create(windowHandle);
             vulkanProbe = probe;
-            LOGGER.info("Germano RTX diagnostic Vulkan VkInstance=0x{} VkSurfaceKHR=0x{} created successfully.",
+            LOGGER.info("Germano RTX diagnostic Vulkan VkInstance=0x{} and Minecraft VkSurfaceKHR=0x{} created successfully.",
                 Long.toHexString(probe.instanceHandle()), Long.toHexString(probe.surfaceHandle()));
 
-            VulkanDeviceProbe device = probe.createDeviceProbe();
-            LOGGER.info("Germano RTX selected Vulkan physical device: {}", device.description());
-            LOGGER.info("Germano RTX VkDevice=0x{} created; graphics queue=0x{} (family {}), presentation queue=0x{} (family {}).",
-                Long.toHexString(device.deviceHandle()), Long.toHexString(device.graphicsQueueHandle()),
-                device.graphicsQueueFamilyIndex(), Long.toHexString(device.presentQueueHandle()),
-                device.presentQueueFamilyIndex());
+            VulkanDeviceProbe gameSurfaceDevice = probe.createDeviceProbe();
+            LOGGER.info("Germano RTX validated Vulkan GPU for Minecraft surface: {}", gameSurfaceDevice.description());
+            LOGGER.info("Germano RTX Minecraft-surface VkDevice=0x{}; graphics queue family={}, presentation queue family={}.",
+                Long.toHexString(gameSurfaceDevice.deviceHandle()),
+                gameSurfaceDevice.graphicsQueueFamilyIndex(), gameSurfaceDevice.presentQueueFamilyIndex());
 
-            VulkanSwapchainProbe swapchain = probe.createSwapchainProbe();
+            VulkanIsolatedSwapchainProbe isolated = probe.createIsolatedSwapchainProbe();
+            VulkanDeviceProbe helperDevice = isolated.deviceProbe();
+            VulkanSwapchainProbe swapchain = isolated.swapchainProbe();
             LOGGER.info(
-                "Germano RTX Beta 1 VkSwapchainKHR=0x{} created; images={} extent={}x{} format={} colorSpace={} presentMode={} usage=0x{}. No image was acquired and no frame was presented.",
-                Long.toHexString(swapchain.swapchainHandle()), swapchain.imageCount(),
-                swapchain.width(), swapchain.height(), swapchain.format(), swapchain.colorSpace(),
-                swapchain.presentMode(), Integer.toHexString(swapchain.imageUsage())
+                "Germano RTX Beta 1 isolated hidden SDL3 swapchain test passed: GPU={} VkSwapchainKHR=0x{} images={} extent={}x{} format={} colorSpace={} presentMode={} usage=0x{}. No image was acquired and no frame was presented to either window.",
+                helperDevice.description(), Long.toHexString(swapchain.swapchainHandle()),
+                swapchain.imageCount(), swapchain.width(), swapchain.height(),
+                swapchain.format(), swapchain.colorSpace(), swapchain.presentMode(),
+                Integer.toHexString(swapchain.imageUsage())
             );
         } catch (RuntimeException | LinkageError error) {
-            LOGGER.warn("Germano RTX Beta 1 could not initialize its diagnostic Vulkan swapchain. Vanilla rendering is unchanged.", error);
+            LOGGER.warn("Germano RTX Beta 1 could not initialize its isolated diagnostic Vulkan swapchain. Vanilla rendering is unchanged.", error);
         }
     }
 
@@ -86,7 +89,7 @@ public final class GermanoRtClient implements ClientModInitializer {
         if (probe == null) return;
         try {
             probe.close();
-            LOGGER.info("Germano RTX Beta 1 swapchain, device, surface, and instance destroyed in dependency order.");
+            LOGGER.info("Germano RTX Beta 1 helper swapchain/device/window and Minecraft device/surface/instance cleaned up in dependency order.");
         } catch (RuntimeException | LinkageError error) {
             LOGGER.warn("Germano RTX Beta 1 could not cleanly destroy its diagnostic Vulkan resources.", error);
         }
