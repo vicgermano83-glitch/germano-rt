@@ -53,7 +53,7 @@ O projeto Germano RTX tem sua própria ponte SDL3/Vulkan, sem dependência de ru
 - [x] Consultar capacidades, formatos e modos de apresentação da superfície.
 - [x] Criar uma janela auxiliar SDL3 Vulkan oculta, separada da janela nativa do Minecraft.
 - [x] Implementar e testar a swapchain de diagnóstico em janela auxiliar; o teste fica desativado por padrão.
-- [x] Criar VkImageView para cada imagem da swapchain auxiliar e destruir os views antes da swapchain.
+- [x] Implementar no código nativo a criação/destruição de VkImageView para imagens da swapchain auxiliar (validação em runtime pendente).
 - [ ] Criar recursos de sincronização.
 - [ ] Adquirir uma imagem e submeter comandos Vulkan.
 - [ ] Apresentar um frame de teste sem substituir ainda o renderizador vanilla.
@@ -84,6 +84,14 @@ Quando a janela SDL3 não é Vulkan-capable (por exemplo, uma inicialização em
 O teste mais recente do usuário mostrou duas inicializações diferentes: uma em Vulkan com ImmediatelyFast carregado e outra em OpenGL sem ImmediatelyFast. A segunda abriu e fechou um mundo normalmente, mas não percorreu os testes Vulkan. Esse resultado não prova que ImmediatelyFast seja a causa da regressão; indica que o backend escolhido precisa ser mantido constante nos próximos testes.
 
 **Objetivo desta revisão:** separar as etapas para localizar com segurança o estágio da falha, sem alterar o renderizador vanilla e sem habilitar recursos extras no perfil normal.
+
+## Beta 1.4 — JNI Linkage Repair
+
+O teste da Beta 1.3 chegou às etapas 1/5 a 4/5 do teste auxiliar: janela SDL3, superfície, dispositivo/filas e swapchain com três imagens foram criados. A etapa 5/5 falhou antes de executar `vkCreateImageView`, com `UnsatisfiedLinkError` para `nativeCreateVulkanImageViews`.
+
+A causa foi identificada no código-fonte: as funções JNI de criação e destruição de image views estavam depois do fechamento do bloco `extern "C"`. Assim, o compilador C++ podia exportar nomes decorados, diferentes dos nomes JNI esperados pela JVM. A Beta 1.4 move ambas as definições para um bloco de linkage C explícito.
+
+O CMake também passou a gerar o cabeçalho JNI diretamente das declarações Java e incluí-lo na compilação C++. Isso mantém a assinatura Java/C++ sincronizada em builds futuros. A compilação bem-sucedida ainda não substitui o teste em runtime; a etapa 5/5 precisa ser validada novamente com a DLL nova.
 
 ## Referências técnicas consultadas
 

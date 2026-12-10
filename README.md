@@ -2,7 +2,7 @@
 
 Mod independente de renderização para **Minecraft Java 26.3 + Fabric**.
 
-> **Versão atual:** 0.2.0-beta.1.3 (Beta 1.3 — Staged Vulkan Diagnostics). O modo padrão continua carregando a ponte JNI sem criar recursos gráficos SDL3/Vulkan extras. O renderizador e a swapchain originais do Minecraft permanecem sob controle exclusivo do jogo.
+> **Versão atual:** 0.2.0-beta.1.4 (Beta 1.4 — JNI Linkage Repair). O modo padrão continua carregando a ponte JNI sem criar recursos gráficos SDL3/Vulkan extras. O renderizador e a swapchain originais do Minecraft permanecem sob controle exclusivo do jogo.
 
 ## Alvo de desenvolvimento
 
@@ -50,6 +50,7 @@ O GitHub Actions compila a ponte nativa para Windows x86-64 (germanort.dll) e Li
 - Beta 1.1: diagnósticos extras desligados por padrão; o usuário confirmou a inicialização normal novamente.
 - Beta 1.2: o diagnóstico opt-in passou a criar VkImageView para cada imagem da swapchain auxiliar.
 - Beta 1.3: diagnóstico dividido em duas propriedades; logs identificam as etapas concluídas e o estágio onde uma falha ocorre. Em OpenGL, a rotina encerra antes da criação de objetos Vulkan.
+- Beta 1.4: corrigido o vínculo C/JNI das funções de criação e destruição de VkImageView. O CMake agora gera o cabeçalho JNI a partir da classe Java e o inclui na compilação nativa para detectar divergências de assinatura.
 
 O log de teste mais recente mostrou uma inicialização em Vulkan com ImmediatelyFast presente e outra inicialização em OpenGL sem ele. A segunda entrou e saiu do mundo normalmente, mas não executou o teste de swapchain/image views. Isso torna o backend gráfico uma variável importante para investigar; ainda não identifica sozinho a causa da tela preta anterior.
 
@@ -60,6 +61,7 @@ O log de teste mais recente mostrou uma inicialização em Vulkan com Immediatel
 - [x] Separar a validação da superfície principal do teste de swapchain auxiliar.
 - [x] Registrar o progresso das cinco fases do teste isolado.
 - [x] Criar e destruir VkImageView antes da swapchain, em diagnóstico opt-in.
+- [ ] Validar em runtime o estágio 5/5 de VkImageViews com a DLL recompilada.
 - [ ] Reproduzir e isolar a regressão visual da Beta 1 com testes controlados.
 - [ ] Criar recursos de sincronização em um alvo de teste isolado.
 - [ ] Adquirir uma imagem e submeter um primeiro comando Vulkan de teste.

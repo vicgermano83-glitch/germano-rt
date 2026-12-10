@@ -1,4 +1,5 @@
 #include <jni.h>
+#include "dev_vicgermano_germanort_nativebridge_NativeRendererBridge.h"
 #include <vulkan/vulkan.h>
 
 #include <algorithm>
@@ -1153,6 +1154,7 @@ Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeDestroyVul
 
 } // extern "C"
 
+extern "C" {
 
 JNIEXPORT jlongArray JNICALL
 Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeCreateVulkanImageViews(
@@ -1284,3 +1286,5 @@ Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeDestroyVul
         if (rawView != 0) destroyImageView(device, fromJavaLong<VkImageView>(rawView), nullptr);
     }
 }
+
+} // extern "C"
