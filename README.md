@@ -2,7 +2,7 @@
 
 Mod independente de renderização para **Minecraft Java 26.3 + Fabric**.
 
-> **Versão atual:** 0.2.0-beta.1.4 (Beta 1.4 — JNI Linkage Repair). O modo padrão continua carregando a ponte JNI sem criar recursos gráficos SDL3/Vulkan extras. O renderizador e a swapchain originais do Minecraft permanecem sob controle exclusivo do jogo.
+> **Versão atual:** 0.2.0-beta.1.5 (Beta 1.5 — Independent Vulkan Probe). O modo padrão continua carregando a ponte JNI sem criar recursos gráficos SDL3/Vulkan extras. O renderizador e a swapchain originais do Minecraft permanecem sob controle exclusivo do jogo.
 
 ## Alvo de desenvolvimento
 
@@ -20,7 +20,7 @@ Essa proteção reduz a interação do Germano RTX com o caminho gráfico do Min
 
 ## Diagnóstico experimental em etapas (desativado por padrão)
 
-A Beta 1.3 separa a investigação em duas etapas para descobrir onde um teste falha sem criar a janela auxiliar logo no início.
+A Beta 1.5 separa o teste completo da janela de Minecraft. Quando as duas propriedades estão ativas, o teste cria uma janela auxiliar, uma VkInstance e uma superfície independentes; não consulta nem cria objetos Vulkan para a janela principal.
 
 **Etapa 1 — janela principal, instância/superfície e dispositivo da superfície do Minecraft:**
 
@@ -28,14 +28,14 @@ A Beta 1.3 separa a investigação em duas etapas para descobrir onde um teste f
 -Dgermanort.enableVulkanDiagnostics=true
 ```
 
-**Etapa 2 — janela SDL3 auxiliar oculta, dispositivo/swapchain isolados e VkImageViews:**
+**Teste completo independente — janela SDL3 auxiliar oculta, VkInstance/superfície próprios, dispositivo/swapchain e VkImageViews:**
 
 ```text
 -Dgermanort.enableVulkanDiagnostics=true
 -Dgermanort.enableIsolatedSwapchainProbe=true
 ```
 
-Use as propriedades somente em uma instância de teste duplicada no Modrinth. A segunda propriedade só funciona junto com a primeira. O teste completo não adquire imagens, não submete comandos e não apresenta frames.
+Use as propriedades somente em uma instância de teste duplicada no Modrinth. A segunda propriedade só funciona junto com a primeira. Antes de criar a janela auxiliar, o mod faz um smoke test de vínculo JNI dos métodos de criação/destruição de VkImageView usando argumentos inválidos que são rejeitados antes de qualquer chamada Vulkan. O teste completo não adquire imagens, não submete comandos e não apresenta frames.
 
 Se o Minecraft iniciar em OpenGL, a janela SDL3 não terá SDL_WINDOW_VULKAN. Nesse caso, a Beta 1.3 encerra o diagnóstico antes de criar qualquer objeto Vulkan do Germano RTX e informa claramente que o teste de image views não foi executado. Isso é um encerramento seguro, não uma falha de VkImageView.
 
@@ -50,7 +50,8 @@ O GitHub Actions compila a ponte nativa para Windows x86-64 (germanort.dll) e Li
 - Beta 1.1: diagnósticos extras desligados por padrão; o usuário confirmou a inicialização normal novamente.
 - Beta 1.2: o diagnóstico opt-in passou a criar VkImageView para cada imagem da swapchain auxiliar.
 - Beta 1.3: diagnóstico dividido em duas propriedades; logs identificam as etapas concluídas e o estágio onde uma falha ocorre. Em OpenGL, a rotina encerra antes da criação de objetos Vulkan.
-- Beta 1.4: corrigido o vínculo C/JNI das funções de criação e destruição de VkImageView. O CMake agora gera o cabeçalho JNI a partir da classe Java e o inclui na compilação nativa para detectar divergências de assinatura.
+- Beta 1.4: corrigido o vínculo C/JNI das funções de criação e destruição de VkImageView. O CMake agora gera o cabeçalho JNI a partir da classe Java e o inclui na compilação nativa para detectar divergências de assinatura. A compilação ainda precisa ser confirmada em runtime.
+- Beta 1.5: o teste completo cria sua própria janela SDL3, VkInstance, VkSurfaceKHR, VkDevice, swapchain e image views. Ele não reutiliza a VkInstance nem a janela do Minecraft. Um smoke test JNI confirma que os dois métodos nativos de image view resolvem antes do teste.
 
 O log de teste mais recente mostrou uma inicialização em Vulkan com ImmediatelyFast presente e outra inicialização em OpenGL sem ele. A segunda entrou e saiu do mundo normalmente, mas não executou o teste de swapchain/image views. Isso torna o backend gráfico uma variável importante para investigar; ainda não identifica sozinho a causa da tela preta anterior.
 
@@ -61,7 +62,7 @@ O log de teste mais recente mostrou uma inicialização em Vulkan com Immediatel
 - [x] Separar a validação da superfície principal do teste de swapchain auxiliar.
 - [x] Registrar o progresso das cinco fases do teste isolado.
 - [x] Criar e destruir VkImageView antes da swapchain, em diagnóstico opt-in.
-- [ ] Validar em runtime o estágio 5/5 de VkImageViews com a DLL recompilada.
+- [ ] Validar em runtime o estágio 5/5 de VkImageViews e o smoke test JNI na DLL recompilada.
 - [ ] Reproduzir e isolar a regressão visual da Beta 1 com testes controlados.
 - [ ] Criar recursos de sincronização em um alvo de teste isolado.
 - [ ] Adquirir uma imagem e submeter um primeiro comando Vulkan de teste.
