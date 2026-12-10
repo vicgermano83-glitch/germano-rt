@@ -26,10 +26,11 @@ public final class GermanoRtClient implements ClientModInitializer {
     private static final String DIAGNOSTICS_PROPERTY = "germanort.enableVulkanDiagnostics";
     private static final String ISOLATED_PROBE_PROPERTY = "germanort.enableIsolatedSwapchainProbe";
     private static VulkanProbe vulkanProbe;
+    private static VulkanIsolatedSwapchainProbe isolatedSwapchainProbe;
 
     @Override
     public void onInitializeClient() {
-        LOGGER.info("Germano RTX Beta 1.3 Staged Vulkan Diagnostics loaded for Minecraft 26.3.");
+        LOGGER.info("Germano RTX Beta 1.5 Independent Vulkan Probe loaded for Minecraft 26.3.");
 
         if (NativeRendererBridge.loadBundled(FabricLoader.getInstance().getGameDir())) {
             LOGGER.info("Germano RTX native bridge loaded successfully.");
@@ -46,8 +47,8 @@ public final class GermanoRtClient implements ClientModInitializer {
             ClientLifecycleEvents.CLIENT_STOPPING.register(client -> closeVulkanProbe());
             LOGGER.warn(
                 "Germano RTX experimental SDL3/Vulkan diagnostics are ENABLED by -D{}. "
-                    + "The Minecraft-surface probe runs first; the separate hidden-window swapchain "
-                    + "test requires the additional -D{}=true property.",
+                    + "With -D{}=true, the isolated test uses its own hidden SDL3 window, VkInstance, "
+                    + "surface, device, and swapchain; it does not create Vulkan resources for Minecraft's window.",
                 DIAGNOSTICS_PROPERTY, ISOLATED_PROBE_PROPERTY
             );
         } else {
@@ -70,6 +71,13 @@ public final class GermanoRtClient implements ClientModInitializer {
             return;
         }
 
+        // The full swapchain test must not inspect, wrap, or create Vulkan objects
+        // for Minecraft's SDL window. Run it entirely against a helper-owned instance.
+        if (isolatedProbeEnabled) {
+            inspectIndependentSwapchainProbe();
+            return;
+        }
+
         String stage = "SDL3 window inspection";
         try {
             long windowHandle = SdlWindowHandle.current();
@@ -79,10 +87,9 @@ public final class GermanoRtClient implements ClientModInitializer {
                 LOGGER.warn(
                     "Germano RTX diagnostics safely stopped before Vulkan object creation: "
                         + "Minecraft's SDL3 window lacks SDL_WINDOW_VULKAN. "
-                        + "This is an OpenGL/non-Vulkan startup, not a failed VkImageView test. "
-                        + "No Germano RTX VkInstance, VkSurfaceKHR, VkDevice, helper window, or swapchain was created."
+                        + "No Germano RTX VkInstance, VkSurfaceKHR, or VkDevice was created for Minecraft's window."
                 );
-                LOGGER.warn("To run the Vulkan stages, select Prefer Vulkan in Minecraft's Graphics API settings and restart.");
+                LOGGER.warn("To run the main-window diagnostic, select Prefer Vulkan in Minecraft's Graphics API settings and restart.");
                 return;
             }
 
@@ -112,26 +119,38 @@ public final class GermanoRtClient implements ClientModInitializer {
                 Long.toHexString(gameSurfaceDevice.deviceHandle()),
                 gameSurfaceDevice.graphicsQueueFamilyIndex(), gameSurfaceDevice.presentQueueFamilyIndex()
             );
+            LOGGER.info(
+                "Germano RTX main-window diagnostics stopped after the device probe. "
+                    + "No swapchain or image views were created for Minecraft's window."
+            );
+        } catch (RuntimeException | LinkageError error) {
+            LOGGER.warn(
+                "Germano RTX main-window Vulkan diagnostics stopped during stage: {}. Vanilla rendering is unchanged.",
+                stage, error
+            );
+        }
+    }
 
-            if (!isolatedProbeEnabled) {
-                LOGGER.info(
-                    "Germano RTX staged diagnostics stopped after the Minecraft-surface device probe. "
-                        + "The hidden SDL3 helper window, isolated swapchain, and VkImageViews were NOT created. "
-                        + "Add -D{}=true only in a duplicated test instance to run that next stage.",
-                    ISOLATED_PROBE_PROPERTY
-                );
-                return;
-            }
+    private static void inspectIndependentSwapchainProbe() {
+        String stage = "VkImageView JNI linkage smoke test";
+        try {
+            NativeRendererBridge.verifyImageViewJniLinkage();
+            LOGGER.info(
+                "Germano RTX JNI linkage check passed: create/destroy VkImageView native methods both resolved."
+            );
 
-            stage = "isolated helper-window swapchain and VkImageView probe";
-            VulkanIsolatedSwapchainProbe isolated = probe.createIsolatedSwapchainProbe();
+            stage = "independent hidden-window Vulkan swapchain and image-view probe";
+            VulkanIsolatedSwapchainProbe isolated = VulkanIsolatedSwapchainProbe.create();
+            isolatedSwapchainProbe = isolated;
+
             VulkanDeviceProbe helperDevice = isolated.deviceProbe();
             VulkanSwapchainProbe swapchain = isolated.swapchainProbe();
             int imageViewCount = isolated.imageViewProbe().imageViewCount();
             LOGGER.info(
-                "Germano RTX experimental isolated Vulkan resource test passed: GPU={} VkSwapchainKHR=0x{} "
+                "Germano RTX independent Vulkan resource test passed: GPU={} VkSwapchainKHR=0x{} "
                     + "swapchainImages={} imageViews={} extent={}x{} format={} colorSpace={} presentMode={} usage=0x{}. "
-                    + "No image was acquired and no frame was presented to either window.",
+                    + "The Minecraft window, instance, device, swapchain, and frame loop were not used. "
+                    + "No image was acquired and no frame was presented.",
                 helperDevice.description(), Long.toHexString(swapchain.swapchainHandle()),
                 swapchain.imageCount(), imageViewCount, swapchain.width(), swapchain.height(),
                 swapchain.format(), swapchain.colorSpace(), swapchain.presentMode(),
@@ -139,21 +158,38 @@ public final class GermanoRtClient implements ClientModInitializer {
             );
         } catch (RuntimeException | LinkageError error) {
             LOGGER.warn(
-                "Germano RTX experimental Vulkan diagnostics stopped during stage: {}. Vanilla rendering is unchanged.",
+                "Germano RTX independent Vulkan diagnostics stopped during stage: {}. "
+                    + "Minecraft's own renderer was not given any Germano RTX Vulkan objects.",
                 stage, error
             );
         }
     }
 
     private static void closeVulkanProbe() {
-        VulkanProbe probe = vulkanProbe;
+        VulkanIsolatedSwapchainProbe isolated = isolatedSwapchainProbe;
+        isolatedSwapchainProbe = null;
+        VulkanProbe mainWindowProbe = vulkanProbe;
         vulkanProbe = null;
-        if (probe == null) return;
-        try {
-            probe.close();
-            LOGGER.info("Germano RTX experimental diagnostic resources cleaned up in dependency order.");
-        } catch (RuntimeException | LinkageError error) {
-            LOGGER.warn("Germano RTX could not cleanly destroy experimental Vulkan diagnostic resources.", error);
+
+        boolean cleaned = isolated == null && mainWindowProbe == null;
+        if (isolated != null) {
+            try {
+                isolated.close();
+                cleaned = true;
+            } catch (RuntimeException | LinkageError error) {
+                LOGGER.warn("Germano RTX could not fully clean up the independent helper-window Vulkan probe.", error);
+            }
+        }
+        if (mainWindowProbe != null) {
+            try {
+                mainWindowProbe.close();
+                cleaned = true;
+            } catch (RuntimeException | LinkageError error) {
+                LOGGER.warn("Germano RTX could not fully clean up the main-window diagnostic probe.", error);
+            }
+        }
+        if (cleaned) {
+            LOGGER.info("Germano RTX experimental Vulkan resources cleaned up in dependency order.");
         }
     }
 }
