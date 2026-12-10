@@ -14,17 +14,25 @@
     "mixins_verified": false,
     "jni_verified": false,
     "native_dll_built": false,
-    "runtime_smoke_test": false
+    "runtime_smoke_test": false,
+    "gui_extraction_api_migrated": true,
+    "gui_sources_compile_clean": true
   },
   "artifact_available": false,
   "latest_compile_probe": {
-    "workflow_run": 48428994415,
+    "workflow_run": 48435765298,
     "conclusion": "failure",
     "max_diagnostics": 500,
-    "texture_proxy_errors": 0,
-    "texture_tracker_errors": 0,
-    "vulkan_constants_errors": 0,
-    "legacy_texture_util_mixin_registered": false
+    "files_with_errors": 43,
+    "gui_source_files_with_errors": 0,
+    "gui_sources": [
+      "ModuleAttributeScreen.java",
+      "RenderPipelineScreen.java",
+      "AttributeWidgetUtil.java",
+      "ShaderPackScreen.java",
+      "ShaderPackSettingsScreen.java",
+      "CategoryVideoOptionEntry.java"
+    ]
   },
-  "note": "183 Java sources and 66 access rules are name-migrated. The BlockTintSource adapter and NativeImage.Format conversion sources currently produce no javac diagnostics, but compileJava still fails on the broader Minecraft 26.3 renderer API migration. TextureUtil.prepareImage no longer exists; the legacy texture hook has been disabled. RenderPearl GpuTexture/GpuDevice lifecycle, upload bridge, JNI, native DLL and runtime checks remain incomplete. No distributable JAR or native DLL is available."
+  "note": "183 Java sources and 66 access rules are name-migrated. The BlockTintSource adapter, NativeImage.Format conversion sources, and six deferred GUI extraction sources currently produce no javac diagnostics, but compileJava still fails on the broader Minecraft 26.3 renderer API migration. The legacy TextureUtil hook remains disabled. RenderPearl vertex/pipeline integration, GpuTexture/GpuDevice lifecycle, texture upload bridge, world extraction/submission bridge, SDL/OpenGL lifecycle, JNI, native DLL and runtime checks remain incomplete. No distributable JAR or native DLL is available."
 }
