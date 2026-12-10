@@ -187,6 +187,22 @@ public final class NativeRendererBridge {
         nativeDestroyVulkanSwapchainProbe(vkInstanceHandle, vkDeviceHandle, vkSwapchainHandle);
     }
 
+    /** Creates one 2D color image view for each image in an isolated diagnostic swapchain. */
+    public static long[] createVulkanImageViews(
+        long vkInstanceHandle, long vkDeviceHandle, int format, long[] imageHandles
+    ) {
+        requireLoaded();
+        return nativeCreateVulkanImageViews(vkInstanceHandle, vkDeviceHandle, format, imageHandles);
+    }
+
+    /** Destroys diagnostic image views before their parent swapchain and device. */
+    public static void destroyVulkanImageViews(
+        long vkInstanceHandle, long vkDeviceHandle, long[] imageViewHandles
+    ) {
+        requireLoaded();
+        nativeDestroyVulkanImageViews(vkInstanceHandle, vkDeviceHandle, imageViewHandles);
+    }
+
     public static String describePhysicalDevice(long vkInstanceHandle, long physicalDeviceHandle) {
         requireLoaded();
         return nativeDescribePhysicalDevice(vkInstanceHandle, physicalDeviceHandle);
@@ -228,6 +244,12 @@ public final class NativeRendererBridge {
     );
     private static native void nativeDestroyVulkanSwapchainProbe(
         long vkInstanceHandle, long vkDeviceHandle, long vkSwapchainHandle
+    );
+    private static native long[] nativeCreateVulkanImageViews(
+        long vkInstanceHandle, long vkDeviceHandle, int format, long[] imageHandles
+    );
+    private static native void nativeDestroyVulkanImageViews(
+        long vkInstanceHandle, long vkDeviceHandle, long[] imageViewHandles
     );
     private static native String nativeDescribePhysicalDevice(long vkInstanceHandle, long physicalDeviceHandle);
     private static native void nativeDestroyVulkanDeviceProbe(long vkInstanceHandle, long vkDeviceHandle);
