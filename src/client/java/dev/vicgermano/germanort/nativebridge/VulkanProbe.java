@@ -1,19 +1,18 @@
 package dev.vicgermano.germanort.nativebridge;
 
 /**
- * Owns the temporary Vulkan instance and SDL3 window surface used by the
- * Germano RTX startup probe, plus its optional device and swapchain diagnostics.
+ * Owns the diagnostic Vulkan instance and SDL3 surface associated with
+ * Minecraft's window. A separate hidden helper window is used for swapchain
+ * tests so the game's own native window is never assigned a second swapchain.
  */
 public final class VulkanProbe implements AutoCloseable {
-    private final long windowHandle;
     private final long instanceHandle;
     private final long surfaceHandle;
     private VulkanDeviceProbe deviceProbe;
-    private VulkanSwapchainProbe swapchainProbe;
+    private VulkanIsolatedSwapchainProbe isolatedSwapchainProbe;
     private boolean closed;
 
-    private VulkanProbe(long windowHandle, long instanceHandle, long surfaceHandle) {
-        this.windowHandle = windowHandle;
+    private VulkanProbe(long instanceHandle, long surfaceHandle) {
         this.instanceHandle = instanceHandle;
         this.surfaceHandle = surfaceHandle;
     }
@@ -23,7 +22,7 @@ public final class VulkanProbe implements AutoCloseable {
         if (handles == null || handles.length != 2 || handles[0] == 0L || handles[1] == 0L) {
             throw new IllegalStateException("Native Vulkan probe returned invalid handles.");
         }
-        return new VulkanProbe(sdlWindowHandle, handles[0], handles[1]);
+        return new VulkanProbe(handles[0], handles[1]);
     }
 
     public long instanceHandle() { return instanceHandle; }
@@ -37,16 +36,12 @@ public final class VulkanProbe implements AutoCloseable {
         return deviceProbe;
     }
 
-    public synchronized VulkanSwapchainProbe createSwapchainProbe() {
+    public synchronized VulkanIsolatedSwapchainProbe createIsolatedSwapchainProbe() {
         if (closed) throw new IllegalStateException("The Vulkan probe is already closed.");
-        if (swapchainProbe == null) {
-            VulkanDeviceProbe device = createDeviceProbe();
-            swapchainProbe = VulkanSwapchainProbe.create(
-                windowHandle, instanceHandle, device.physicalDeviceHandle(), device.deviceHandle(),
-                surfaceHandle, device.graphicsQueueFamilyIndex(), device.presentQueueFamilyIndex()
-            );
+        if (isolatedSwapchainProbe == null) {
+            isolatedSwapchainProbe = VulkanIsolatedSwapchainProbe.create(instanceHandle);
         }
-        return swapchainProbe;
+        return isolatedSwapchainProbe;
     }
 
     @Override
@@ -56,15 +51,15 @@ public final class VulkanProbe implements AutoCloseable {
         RuntimeException runtimeFailure = null;
         LinkageError linkageFailure = null;
 
-        if (swapchainProbe != null) {
+        if (isolatedSwapchainProbe != null) {
             try {
-                swapchainProbe.close();
+                isolatedSwapchainProbe.close();
             } catch (RuntimeException error) {
                 runtimeFailure = error;
             } catch (LinkageError error) {
                 linkageFailure = error;
             }
-            swapchainProbe = null;
+            isolatedSwapchainProbe = null;
         }
 
         if (deviceProbe != null) {
