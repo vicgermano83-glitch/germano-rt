@@ -1,37 +1,36 @@
 # Backend nativo SDL3/Vulkan
 
-Esta pasta contém a ponte JNI independente do Germano RTX, que usa a instância SDL3 já carregada pelo Minecraft/LWJGL.
+Esta pasta contém a ponte JNI independente do Germano RTX. O runtime SDL3 é fornecido pelo Minecraft/LWJGL.
 
-## Implementado na Beta 1
+## Modo padrão da Beta 1.1
 
-- Resolução dinâmica dos símbolos do SDL3 sem carregar uma segunda cópia.
-- Consulta do handle, tamanho em pixels e flag `SDL_WINDOW_VULKAN` da janela do Minecraft.
-- Consulta das extensões Vulkan necessárias pelo SDL3.
-- Criação e destruição da `VkInstance` e da `VkSurfaceKHR` de diagnóstico.
-- Seleção de uma GPU com suporte a filas gráficas e apresentação na superfície.
-- Criação do `VkDevice`, obtenção das filas e habilitação de `VK_KHR_swapchain`.
-- Consulta das capacidades, formatos e modos de apresentação da superfície.
-- Criação de uma janela SDL3 auxiliar oculta, separada da janela do Minecraft.
-- Criação de superfície, dispositivo e `VkSwapchainKHR` próprios para a janela auxiliar; enumeração dos handles `VkImage` retornados.
-- Destruição dos recursos em ordem inversa de dependência.
-- Compilação automatizada para Windows x86-64 e Linux x86-64 e empacotamento no JAR.
+O mod carrega a biblioteca JNI empacotada, mas não resolve símbolos SDL3 nem faz chamadas Vulkan durante a inicialização normal. Não cria janela auxiliar, superfície extra, dispositivo lógico adicional ou swapchain no modo padrão. A janela e a swapchain de Minecraft permanecem sob controle do jogo.
 
-## Caminho de diagnóstico
+## Diagnóstico experimental
 
-1. O Java obtém o handle SDL3 fornecido pelo Minecraft.
-2. A ponte usa `SDL_Vulkan_GetVkGetInstanceProcAddr` e as extensões SDL3 exigidas.
-3. Cria uma instância Vulkan independente e uma superfície para a janela.
-4. Enumera GPUs e escolhe uma que suporte a superfície, gráficos e `VK_KHR_swapchain`.
-5. Cria o dispositivo lógico e obtém as filas de gráficos e apresentação.
-6. Cria uma janela auxiliar SDL3 oculta com Vulkan, separada da janela nativa do Minecraft, e cria uma superfície própria.
-7. Seleciona a GPU e cria um dispositivo para a superfície auxiliar; consulta capacidades, formatos, dimensões e modos; cria uma swapchain FIFO com uso `COLOR_ATTACHMENT`.
-8. Enumera os handles das imagens e devolve os metadados ao Java. No encerramento, destrói swapchain, dispositivo, superfície e janela auxiliar em ordem inversa.
+O código de prova Vulkan da Beta 1 permanece disponível, mas é opt-in pela propriedade JVM:
 
-## Limite deliberado da Beta 1
+```text
+-Dgermanort.enableVulkanDiagnostics=true
+```
 
-A swapchain de teste existe somente na janela SDL3 auxiliar oculta, nunca na janela nativa do Minecraft. Suas imagens são enumeradas, mas nenhuma imagem é adquirida, nenhum buffer de comandos é submetido e nenhum frame é apresentado. Não há image views, semáforos ou fences nesta etapa. O renderizador vanilla e a swapchain original do Minecraft continuam ativos.
+Esse caminho experimental pode criar uma instância e superfície para inspecionar a janela Minecraft e uma janela SDL3 auxiliar oculta para o teste independente da swapchain. Não adquire imagens, não submete comandos e não apresenta frames. Não habilite em perfis de uso normal; use apenas em investigação controlada.
 
-A ponte não chama `SDL_Quit`, não descarrega a biblioteca SDL3 e não altera o ciclo de vida da janela do jogo. Se o diagnóstico falhar, o mod registra o erro e deixa o renderizador vanilla em funcionamento.
+## Componentes existentes
+
+- Resolução dinâmica de símbolos do SDL3.
+- Inspeção do handle e do tamanho da janela SDL3.
+- Consulta de extensões Vulkan necessárias.
+- Criação e destruição de instância e superfícies Vulkan.
+- Seleção de GPU e filas gráficas/de apresentação.
+- Criação de dispositivo lógico e habilitação de `VK_KHR_swapchain`.
+- Consulta de capacidades, formatos e modos de apresentação.
+- Janela SDL3 auxiliar oculta e swapchain de diagnóstico independente.
+- Enumeração de imagens `VkImage` e limpeza de recursos em ordem inversa.
+
+## Histórico da regressão
+
+O log enviado para a Beta 1 confirmou a criação da swapchain auxiliar e a enumeração de três imagens, mas o usuário observou tela preta e precisou encerrar o jogo à força. A causa ainda não foi estabelecida. Por isso, a Beta 1.1 desativa o caminho diagnóstico por padrão até haver uma reprodução controlada e uma correção verificada.
 
 ## Build nativo
 
