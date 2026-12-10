@@ -6,6 +6,7 @@
 #include <sstream>
 #include <string>
 #include <type_traits>
+#include <vector>
 
 #if defined(_WIN32)
 #  define WIN32_LEAN_AND_MEAN
@@ -25,6 +26,8 @@ using GetWindowFlags = std::uint64_t (SDL3_CALL *)(SDL_Window *);
 using GetWindowSizeInPixels = bool (SDL3_CALL *)(SDL_Window *, int *, int *);
 using GetError = const char *(SDL3_CALL *)();
 using GetInstanceExtensions = const char * const *(SDL3_CALL *)(std::uint32_t *);
+using SdlFunctionPointer = void (SDL3_CALL *)(void);
+using GetVkGetInstanceProcAddr = SdlFunctionPointer (SDL3_CALL *)();
 using CreateSurface = bool (SDL3_CALL *)(SDL_Window *, VkInstance, const VkAllocationCallbacks *, VkSurfaceKHR *);
 using DestroySurface = void (SDL3_CALL *)(VkInstance, VkSurfaceKHR, const VkAllocationCallbacks *);
 
@@ -49,6 +52,7 @@ public:
     GetWindowSizeInPixels getWindowSizeInPixels = nullptr;
     GetError getError = nullptr;
     GetInstanceExtensions getInstanceExtensions = nullptr;
+    GetVkGetInstanceProcAddr getVkGetInstanceProcAddr = nullptr;
     CreateSurface createSurface = nullptr;
     DestroySurface destroySurface = nullptr;
 
@@ -83,11 +87,12 @@ private:
         getWindowSizeInPixels = resolve<GetWindowSizeInPixels>("SDL_GetWindowSizeInPixels");
         getError = resolve<GetError>("SDL_GetError");
         getInstanceExtensions = resolve<GetInstanceExtensions>("SDL_Vulkan_GetInstanceExtensions");
+        getVkGetInstanceProcAddr = resolve<GetVkGetInstanceProcAddr>("SDL_Vulkan_GetVkGetInstanceProcAddr");
         createSurface = resolve<CreateSurface>("SDL_Vulkan_CreateSurface");
         destroySurface = resolve<DestroySurface>("SDL_Vulkan_DestroySurface");
 
         if (!getWindowFlags || !getWindowSizeInPixels || !getInstanceExtensions ||
-            !createSurface || !destroySurface) {
+            !getVkGetInstanceProcAddr || !createSurface || !destroySurface) {
             return missing_.empty() ? "SDL3 Vulkan exports are unavailable."
                                     : "Missing SDL3 exports: " + missing_;
         }
@@ -175,6 +180,35 @@ bool requireVulkanWindow(JNIEnv *env, SDL_Window *window) {
         "Minecraft's SDL3 window was not created with SDL_WINDOW_VULKAN. Select Prefer Vulkan in Graphics API settings and restart Minecraft."
     );
     return false;
+}
+
+PFN_vkGetInstanceProcAddr getVulkanProcAddr(JNIEnv *env) {
+    const auto sdlProcAddr = api().getVkGetInstanceProcAddr();
+    if (!sdlProcAddr) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "SDL_Vulkan_GetVkGetInstanceProcAddr failed: " + api().lastError());
+        return nullptr;
+    }
+    return reinterpret_cast<PFN_vkGetInstanceProcAddr>(sdlProcAddr);
+}
+
+void destroyVulkanHandles(
+    PFN_vkGetInstanceProcAddr getProcAddr,
+    VkInstance instance,
+    VkSurfaceKHR surface
+) {
+    if (instance == VK_NULL_HANDLE) return;
+
+    if (surface != VK_NULL_HANDLE && api().destroySurface) {
+        api().destroySurface(instance, surface, nullptr);
+    }
+
+    if (getProcAddr) {
+        auto destroyInstance = reinterpret_cast<PFN_vkDestroyInstance>(
+            getProcAddr(instance, "vkDestroyInstance")
+        );
+        if (destroyInstance) destroyInstance(instance, nullptr);
+    }
 }
 } // namespace
 
@@ -290,6 +324,113 @@ Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeDestroyVul
     const VkInstance instance = fromJavaLong<VkInstance>(rawInstance);
     const VkSurfaceKHR surface = fromJavaLong<VkSurfaceKHR>(rawSurface);
     api().destroySurface(instance, surface, nullptr);
+}
+
+
+JNIEXPORT jlongArray JNICALL
+Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeCreateVulkanProbe(
+    JNIEnv *env, jclass, jlong rawWindow) {
+    if (!ensureApi(env)) return nullptr;
+    SDL_Window *window = nullptr;
+    if (!getWindow(env, rawWindow, &window) || !requireVulkanWindow(env, window)) return nullptr;
+
+    std::uint32_t extensionCount = 0;
+    const char * const *extensionNames = api().getInstanceExtensions(&extensionCount);
+    if (!extensionNames) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "SDL_Vulkan_GetInstanceExtensions failed: " + api().lastError());
+        return nullptr;
+    }
+    if (extensionCount == 0 || extensionCount > 128) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "SDL3 returned an invalid Vulkan instance extension count.");
+        return nullptr;
+    }
+
+    std::vector<const char *> extensions;
+    extensions.reserve(extensionCount);
+    for (std::uint32_t i = 0; i < extensionCount; ++i) {
+        if (!extensionNames[i]) {
+            throwJava(env, "java/lang/IllegalStateException",
+                      "SDL3 returned a null Vulkan instance extension name.");
+            return nullptr;
+        }
+        extensions.push_back(extensionNames[i]);
+    }
+
+    PFN_vkGetInstanceProcAddr getProcAddr = getVulkanProcAddr(env);
+    if (!getProcAddr) return nullptr;
+
+    auto createInstance = reinterpret_cast<PFN_vkCreateInstance>(
+        getProcAddr(VK_NULL_HANDLE, "vkCreateInstance")
+    );
+    if (!createInstance) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "Vulkan loader did not expose vkCreateInstance.");
+        return nullptr;
+    }
+
+    VkApplicationInfo applicationInfo{};
+    applicationInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
+    applicationInfo.pApplicationName = "Germano RTX";
+    applicationInfo.applicationVersion = VK_MAKE_VERSION(0, 2, 0);
+    applicationInfo.pEngineName = "Germano RTX native probe";
+    applicationInfo.engineVersion = VK_MAKE_VERSION(0, 2, 0);
+    applicationInfo.apiVersion = VK_API_VERSION_1_0;
+
+    VkInstanceCreateInfo createInfo{};
+    createInfo.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+    createInfo.pApplicationInfo = &applicationInfo;
+    createInfo.enabledExtensionCount = static_cast<std::uint32_t>(extensions.size());
+    createInfo.ppEnabledExtensionNames = extensions.data();
+
+    VkInstance instance = VK_NULL_HANDLE;
+    const VkResult createResult = createInstance(&createInfo, nullptr, &instance);
+    if (createResult != VK_SUCCESS || instance == VK_NULL_HANDLE) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "vkCreateInstance failed with VkResult " + std::to_string(createResult) + ".");
+        return nullptr;
+    }
+
+    VkSurfaceKHR surface = VK_NULL_HANDLE;
+    if (!api().createSurface(window, instance, nullptr, &surface)) {
+        const std::string message = "SDL_Vulkan_CreateSurface failed: " + api().lastError();
+        destroyVulkanHandles(getProcAddr, instance, VK_NULL_HANDLE);
+        throwJava(env, "java/lang/IllegalStateException", message);
+        return nullptr;
+    }
+
+    jlong values[] = {toJavaLong(instance), toJavaLong(surface)};
+    jlongArray result = env->NewLongArray(2);
+    if (!result) {
+        destroyVulkanHandles(getProcAddr, instance, surface);
+        return nullptr;
+    }
+    env->SetLongArrayRegion(result, 0, 2, values);
+    if (env->ExceptionCheck()) {
+        destroyVulkanHandles(getProcAddr, instance, surface);
+        return nullptr;
+    }
+    return result;
+}
+
+JNIEXPORT void JNICALL
+Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeDestroyVulkanProbe(
+    JNIEnv *env, jclass, jlong rawInstance, jlong rawSurface) {
+    if (!ensureApi(env)) return;
+    if (rawInstance == 0) {
+        if (rawSurface != 0) {
+            throwJava(env, "java/lang/IllegalArgumentException",
+                      "Cannot destroy a VkSurfaceKHR without its VkInstance.");
+        }
+        return;
+    }
+
+    PFN_vkGetInstanceProcAddr getProcAddr = getVulkanProcAddr(env);
+    if (!getProcAddr) return;
+    const VkInstance instance = fromJavaLong<VkInstance>(rawInstance);
+    const VkSurfaceKHR surface = fromJavaLong<VkSurfaceKHR>(rawSurface);
+    destroyVulkanHandles(getProcAddr, instance, surface);
 }
 
 } // extern "C"
