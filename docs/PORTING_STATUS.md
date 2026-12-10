@@ -15,23 +15,21 @@ O projeto Germano RTX tem sua própria ponte SDL3/Vulkan, sem dependência de ru
 - Minecraft **26.3**
 - Java **25**
 - Gradle **9.8.2**
-- Fabric Loom **1.19-SNAPSHOT**, plugin `net.fabricmc.fabric-loom`
+- Fabric Loom **1.19-SNAPSHOT**, plugin net.fabricmc.fabric-loom
 - Fabric Loader **0.20.1**
 - Fabric API **0.169.0+26.3**
 
-As versões devem ser verificadas novamente antes de uma atualização futura.
-
 ## Mudanças relevantes em 26.3
 
-- Minecraft 26.1+ usa classes não-obfuscadas; o plugin correto do Loom é `net.fabricmc.fabric-loom`.
+- Minecraft 26.1+ usa classes não-obfuscadas; o plugin correto do Loom é net.fabricmc.fabric-loom.
 - Minecraft 26.3 usa **SDL3** para janela, entrada e integração com a plataforma, no lugar do GLFW.
-- Não é seguro enviar um handle SDL3 para código JNI antigo que espera `GLFWwindow*`; o Germano RTX usa as APIs SDL3 para obter extensões Vulkan e criar sua superfície.
+- Não é seguro enviar um handle SDL3 para código JNI antigo que espera GLFWwindow*; o Germano RTX usa as APIs SDL3 para obter extensões Vulkan e criar sua superfície.
 
 ## Plano de migração
 
 ### Fase 1 — base independente (concluída)
 
-- [x] Criar o mod Fabric com ID próprio: `germanort`.
+- [x] Criar o mod Fabric com ID próprio: germanort.
 - [x] Fixar o alvo em Minecraft 26.3.
 - [x] Separar source sets comuns e exclusivos do cliente.
 - [x] Não declarar nem carregar o mod Radiance como dependência.
@@ -39,23 +37,24 @@ As versões devem ser verificadas novamente antes de uma atualização futura.
 
 ### Fase 2 — contrato e diagnóstico da janela (concluída)
 
-- [x] Definir uma API Java própria no namespace `dev.vicgermano.germanort`.
+- [x] Definir uma API Java própria no namespace dev.vicgermano.germanort.
 - [x] Criar uma ponte JNI própria para consultar a janela SDL3 e as extensões Vulkan.
-- [x] Acionar o diagnóstico pelo evento Fabric `ClientLifecycleEvents.CLIENT_STARTED`.
+- [x] Acionar o diagnóstico pelo evento Fabric ClientLifecycleEvents.CLIENT_STARTED.
 - [x] Registrar tamanho em pixels, flags da janela e extensões SDL3 exigidas pelo Vulkan.
 
-### Fase 3 — instância, superfície, dispositivo e swapchain Vulkan (diagnóstico experimental Beta 1)
+### Fase 3 — instância, superfície, dispositivo e swapchain Vulkan (diagnóstico experimental)
 
 - [x] Confirmar que o handle Java corresponde à janela SDL3 esperada.
-- [x] Confirmar `SDL_WINDOW_VULKAN` e validar as extensões reportadas.
-- [x] Criar uma `VkInstance` própria usando `vkGetInstanceProcAddr` fornecido pelo SDL3.
-- [x] Criar e destruir uma `VkSurfaceKHR` pela API SDL3.
-- [x] Enumerar GPUs e selecionar uma com fila gráfica, apresentação e `VK_KHR_swapchain`.
-- [x] Criar `VkDevice` e obter as filas gráficas e de apresentação.
+- [x] Confirmar SDL_WINDOW_VULKAN e validar as extensões reportadas.
+- [x] Criar uma VkInstance própria usando vkGetInstanceProcAddr fornecido pelo SDL3.
+- [x] Criar e destruir uma VkSurfaceKHR pela API SDL3.
+- [x] Enumerar GPUs e selecionar uma com fila gráfica, apresentação e VK_KHR_swapchain.
+- [x] Criar VkDevice e obter as filas gráficas e de apresentação.
 - [x] Consultar capacidades, formatos e modos de apresentação da superfície.
 - [x] Criar uma janela auxiliar SDL3 Vulkan oculta, separada da janela nativa do Minecraft.
-- [x] Implementar e testar a swapchain de diagnóstico em janela auxiliar; no Beta 1.1, esse teste fica desativado por padrão.
-- [ ] Criar image views e recursos de sincronização.
+- [x] Implementar e testar a swapchain de diagnóstico em janela auxiliar; o teste fica desativado por padrão.
+- [x] Criar VkImageView para cada imagem da swapchain auxiliar e destruir os views antes da swapchain.
+- [ ] Criar recursos de sincronização.
 - [ ] Adquirir uma imagem e submeter comandos Vulkan.
 - [ ] Apresentar um frame de teste sem substituir ainda o renderizador vanilla.
 - [ ] Auditar e portar componentes externos necessários, respeitando suas licenças.
@@ -71,17 +70,27 @@ As versões devem ser verificadas novamente antes de uma atualização futura.
 
 O log da Beta 1 registrou a criação da instância/superfície Vulkan de diagnóstico, a seleção da RTX 3050 e a criação de uma swapchain auxiliar oculta com três imagens. Apesar desse marco técnico, o usuário observou a tela praticamente preta e encerrou o processo à força. O trecho disponível não identifica uma exceção fatal do Germano RTX nem comprova qual componente causou a falha visual.
 
-Na Beta 1.1, o caminho padrão só carrega a biblioteca JNI empacotada. Não consulta a janela SDL3, não cria instâncias/superfícies/dispositivos extras, não abre janela auxiliar e não cria swapchain no startup normal. O diagnóstico da Beta 1 permanece disponível apenas com a propriedade JVM `-Dgermanort.enableVulkanDiagnostics=true`.
+Na Beta 1.1, o caminho padrão só carrega a biblioteca JNI empacotada. Não consulta a janela SDL3, não cria instâncias/superfícies/dispositivos extras, não abre janela auxiliar e não cria swapchain no startup normal.
 
-**Objetivo desta revisão:** recuperar a inicialização com o mínimo de interferência no renderer Vulkan do Minecraft e fazer a investigação da regressão em sessões explicitamente controladas. A compilação bem-sucedida ainda precisa ser seguida pelo teste visual do usuário.
+## Beta 1.3 — Staged Vulkan Diagnostics
 
+O diagnóstico experimental agora possui duas etapas independentes:
+
+1. -Dgermanort.enableVulkanDiagnostics=true: consulta a janela SDL3 e, somente se ela tiver SDL_WINDOW_VULKAN, cria a instância/superfície diagnóstica e verifica o dispositivo/filas compatíveis com a superfície principal.
+2. -Dgermanort.enableIsolatedSwapchainProbe=true, junto com a primeira propriedade: cria a janela auxiliar oculta, superfície, dispositivo, swapchain e image views.
+
+Quando a janela SDL3 não é Vulkan-capable (por exemplo, uma inicialização em OpenGL), a rotina para antes de criar qualquer objeto Vulkan do Germano RTX. Os logs indicam explicitamente que o teste de image views não foi executado.
+
+O teste mais recente do usuário mostrou duas inicializações diferentes: uma em Vulkan com ImmediatelyFast carregado e outra em OpenGL sem ImmediatelyFast. A segunda abriu e fechou um mundo normalmente, mas não percorreu os testes Vulkan. Esse resultado não prova que ImmediatelyFast seja a causa da regressão; indica que o backend escolhido precisa ser mantido constante nos próximos testes.
+
+**Objetivo desta revisão:** separar as etapas para localizar com segurança o estágio da falha, sem alterar o renderizador vanilla e sem habilitar recursos extras no perfil normal.
 
 ## Referências técnicas consultadas
 
 - Minecraft 26.3: https://www.minecraft.net/en-us/article/minecraft-java-edition-26-3
 - Fabric para Minecraft 26.3: https://fabricmc.net/2026/09/15/263.html
 - Fabric Example Mod, branch 26.3: https://github.com/FabricMC/fabric-example-mod/tree/26.3
-- Fabric API 0.169.0+26.3, fonte de `ClientLifecycleEvents`: https://github.com/FabricMC/fabric-api/blob/0.169.0%2B26.3/fabric-lifecycle-events-v1/src/client/java/net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientLifecycleEvents.java
+- Fabric API 0.169.0+26.3, fonte de ClientLifecycleEvents: https://github.com/FabricMC/fabric-api/blob/0.169.0%2B26.3/fabric-lifecycle-events-v1/src/client/java/net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientLifecycleEvents.java
 - Radiance Java: https://github.com/Minecraft-Radiance/Radiance
 - MCVR JNI RendererProxy: https://github.com/Minecraft-Radiance/MCVR/blob/main/src/core/middleware/com_radiance_client_proxy_vulkan_RendererProxy.cpp
 - MCVR window surface: https://github.com/Minecraft-Radiance/MCVR/blob/main/src/core/vulkan/window_surface.hpp
