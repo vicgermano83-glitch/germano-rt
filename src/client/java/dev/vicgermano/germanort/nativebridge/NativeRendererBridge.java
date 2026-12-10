@@ -110,6 +110,18 @@ public final class NativeRendererBridge {
         return loadError;
     }
 
+    /** Creates a tiny hidden SDL3 Vulkan window, separate from Minecraft's native window. */
+    public static long createHiddenVulkanWindow() {
+        requireLoaded();
+        return nativeCreateHiddenVulkanWindow();
+    }
+
+    /** Destroys the hidden SDL3 helper window after its Vulkan surface is gone. */
+    public static void destroyHiddenVulkanWindow(long sdlWindowHandle) {
+        requireLoaded();
+        nativeDestroyHiddenVulkanWindow(sdlWindowHandle);
+    }
+
     public static String describeWindow(long sdlWindowHandle) {
         requireLoaded();
         return nativeDescribeWindow(sdlWindowHandle);
@@ -200,6 +212,8 @@ public final class NativeRendererBridge {
         }
     }
 
+    private static native long nativeCreateHiddenVulkanWindow();
+    private static native void nativeDestroyHiddenVulkanWindow(long sdlWindowHandle);
     private static native String nativeDescribeWindow(long sdlWindowHandle);
     private static native int[] nativeGetWindowSizeInPixels(long sdlWindowHandle);
     private static native String[] nativeGetVulkanInstanceExtensions(long sdlWindowHandle);
