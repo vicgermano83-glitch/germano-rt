@@ -2,7 +2,7 @@
 
 Mod independente de renderização para **Minecraft Java 26.3 + Fabric**.
 
-> **Versão atual:** 0.2.0-beta.1.2 (Beta 1.2 — Offscreen Resource Probe). O modo padrão carrega a ponte JNI do Germano RTX, mas não chama APIs SDL3/Vulkan extras durante a inicialização. O renderizador e a swapchain originais do Minecraft permanecem sob controle exclusivo do jogo.
+> **Versão atual:** 0.2.0-beta.1.3 (Beta 1.3 — Staged Vulkan Diagnostics). O modo padrão continua carregando a ponte JNI sem criar recursos gráficos SDL3/Vulkan extras. O renderizador e a swapchain originais do Minecraft permanecem sob controle exclusivo do jogo.
 
 ## Alvo de desenvolvimento
 
@@ -12,39 +12,55 @@ Mod independente de renderização para **Minecraft Java 26.3 + Fabric**.
 - Fabric Loader: **0.20.1**
 - Fabric API: **0.169.0+26.3**
 
-## Modo padrão: Stability Fix
+## Modo padrão: estabilidade
 
-A Beta 1.1 mantém o carregamento da biblioteca nativa empacotada no JAR, mas não obtém o handle da janela SDL3, não consulta extensões Vulkan, não cria uma segunda `VkInstance`, `VkSurfaceKHR`, `VkDevice`, swapchain ou janela auxiliar durante a inicialização normal.
+O modo padrão carrega a biblioteca nativa empacotada no JAR, mas não obtém o handle da janela SDL3, não consulta extensões Vulkan e não cria uma segunda VkInstance, VkSurfaceKHR, VkDevice, swapchain ou janela auxiliar durante a inicialização normal.
 
-Essa alteração reduz a interação do Germano RTX com o caminho gráfico do Minecraft ao mesmo nível de bootstrap da Alpha.5. Ela é uma medida de isolamento e diagnóstico; não prova, por si só, qual componente causou a tela preta observada na Beta 1.
+Essa proteção reduz a interação do Germano RTX com o caminho gráfico do Minecraft. Ela não prova, por si só, qual componente causou a tela preta observada durante o teste da Beta 1.
 
-## Diagnóstico experimental (desativado por padrão)
+## Diagnóstico experimental em etapas (desativado por padrão)
 
-O teste Vulkan da Beta 1 foi mantido para desenvolvimento, mas só é executado quando a propriedade JVM abaixo é definida:
+A Beta 1.3 separa a investigação em duas etapas para descobrir onde um teste falha sem criar a janela auxiliar logo no início.
+
+**Etapa 1 — janela principal, instância/superfície e dispositivo da superfície do Minecraft:**
 
 ```text
 -Dgermanort.enableVulkanDiagnostics=true
 ```
 
-Não habilite essa propriedade no perfil de uso normal. O teste cria recursos SDL3/Vulkan adicionais e existe apenas para investigação controlada. Ele não apresenta frames e não substitui o renderer vanilla.
+**Etapa 2 — janela SDL3 auxiliar oculta, dispositivo/swapchain isolados e VkImageViews:**
+
+```text
+-Dgermanort.enableVulkanDiagnostics=true
+-Dgermanort.enableIsolatedSwapchainProbe=true
+```
+
+Use as propriedades somente em uma instância de teste duplicada no Modrinth. A segunda propriedade só funciona junto com a primeira. O teste completo não adquire imagens, não submete comandos e não apresenta frames.
+
+Se o Minecraft iniciar em OpenGL, a janela SDL3 não terá SDL_WINDOW_VULKAN. Nesse caso, a Beta 1.3 encerra o diagnóstico antes de criar qualquer objeto Vulkan do Germano RTX e informa claramente que o teste de image views não foi executado. Isso é um encerramento seguro, não uma falha de VkImageView.
 
 ## Bibliotecas nativas
 
-O GitHub Actions compila a ponte nativa para Windows x86-64 (`germanort.dll`) e Linux x86-64 (`libgermanort.so`). As duas bibliotecas são incluídas nos recursos do JAR; o mod seleciona e extrai a correspondente ao sistema operacional.
+O GitHub Actions compila a ponte nativa para Windows x86-64 (germanort.dll) e Linux x86-64 (libgermanort.so). As duas bibliotecas são incluídas nos recursos do JAR; o mod seleciona e extrai a correspondente ao sistema operacional.
 
 ## Histórico técnico
 
-- Alpha.5: carregamento JNI e probes de instância, superfície, GPU, dispositivo e filas Vulkan foram validados na máquina de desenvolvimento.
-- Beta 1: a swapchain de teste em janela auxiliar foi criada e enumerou três imagens no log enviado. A execução do jogo, porém, apresentou tela preta e foi encerrada à força.
-- Beta 1.1: os diagnósticos extras ficaram desligados por padrão para recuperar a inicialização estável.
-- Beta 1.2: o diagnóstico opt-in cria `VkImageView` para cada imagem da swapchain auxiliar oculta e destrói esses views antes da swapchain. Não adquire imagens, não submete comandos e não apresenta frames.
+- Alpha.5: probes de instância, superfície, GPU, dispositivo e filas Vulkan foram validados na máquina de desenvolvimento.
+- Beta 1: uma swapchain de teste em janela auxiliar enumerou três imagens, mas o jogo apresentou tela preta durante o teste.
+- Beta 1.1: diagnósticos extras desligados por padrão; o usuário confirmou a inicialização normal novamente.
+- Beta 1.2: o diagnóstico opt-in passou a criar VkImageView para cada imagem da swapchain auxiliar.
+- Beta 1.3: diagnóstico dividido em duas propriedades; logs identificam as etapas concluídas e o estágio onde uma falha ocorre. Em OpenGL, a rotina encerra antes da criação de objetos Vulkan.
+
+O log de teste mais recente mostrou uma inicialização em Vulkan com ImmediatelyFast presente e outra inicialização em OpenGL sem ele. A segunda entrou e saiu do mundo normalmente, mas não executou o teste de swapchain/image views. Isso torna o backend gráfico uma variável importante para investigar; ainda não identifica sozinho a causa da tela preta anterior.
 
 ## Próximas etapas
 
-- [x] Preservar o carregamento da biblioteca nativa sem inicializar recursos gráficos extras por padrão.
+- [x] Preservar a inicialização padrão sem recursos gráficos adicionais.
 - [x] Tornar os diagnósticos Vulkan opt-in.
+- [x] Separar a validação da superfície principal do teste de swapchain auxiliar.
+- [x] Registrar o progresso das cinco fases do teste isolado.
+- [x] Criar e destruir VkImageView antes da swapchain, em diagnóstico opt-in.
 - [ ] Reproduzir e isolar a regressão visual da Beta 1 com testes controlados.
-- [x] Criar e destruir `VkImageView` para cada imagem da swapchain auxiliar, em diagnóstico opt-in.
 - [ ] Criar recursos de sincronização em um alvo de teste isolado.
 - [ ] Adquirir uma imagem e submeter um primeiro comando Vulkan de teste.
 - [ ] Apresentar um frame de teste fora do caminho de renderização normal do Minecraft.
@@ -52,6 +68,6 @@ O GitHub Actions compila a ponte nativa para Windows x86-64 (`germanort.dll`) e 
 
 ## Independência do Radiance
 
-O projeto não declara dependência de runtime do Radiance e não carrega DLL/SO dele. A reutilização futura de componentes derivados de Radiance/MCVR continua sujeita às licenças e avisos de terceiros em [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md).
+O projeto não declara dependência de runtime do Radiance e não carrega DLL/SO dele. A reutilização futura de componentes derivados de Radiance/MCVR continua sujeita às licenças e avisos de terceiros em docs/THIRD_PARTY_NOTICES.md.
 
-Consulte [docs/PORTING_STATUS.md](docs/PORTING_STATUS.md), [docs/RENDERER_BRIDGE_DESIGN.md](docs/RENDERER_BRIDGE_DESIGN.md) e [native/README.md](native/README.md).
+Consulte docs/PORTING_STATUS.md, docs/RENDERER_BRIDGE_DESIGN.md e native/README.md.
