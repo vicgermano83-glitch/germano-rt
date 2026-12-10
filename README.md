@@ -2,7 +2,7 @@
 
 Mod independente de renderização para **Minecraft Java 26.3 + Fabric**.
 
-> **Estado atual:** o JAR inclui o bootstrap Fabric e a ponte JNI SDL3/Vulkan. A biblioteca nativa é compilada para Windows e Linux e embutida no JAR. O mod já cria e encerra uma `VkInstance` e uma `VkSurfaceKHR` de diagnóstico na janela SDL3. O renderizador vanilla continua ativo; ainda não há dispositivo próprio, swapchain, apresentação de frames Vulkan nem Ray Tracing no jogo.
+> **Versão atual:** 0.2.0-beta.1. O backend próprio carrega a ponte JNI SDL3/Vulkan, cria sua própria `VkInstance` e `VkSurfaceKHR`, seleciona uma GPU compatível, cria um `VkDevice`, obtém filas gráficas/apresentação, cria uma `VkSwapchainKHR` e enumera as imagens disponibilizadas por ela. O renderizador vanilla continua responsável por desenhar o jogo: a Beta 1 ainda não adquire imagens, não submete comandos, não apresenta frames e não ativa Ray Tracing.
 
 ## Alvo de desenvolvimento
 
@@ -22,9 +22,13 @@ O GitHub Actions compila a ponte nativa em duas plataformas:
 
 As duas bibliotecas são inseridas nos recursos do JAR. Ao iniciar, o mod detecta o sistema operacional, extrai a biblioteca correspondente para a pasta `germanort` da instância e tenta carregá-la. Não é necessário copiar a DLL ou SO manualmente.
 
-Depois que o cliente termina de inicializar, o evento `CLIENT_STARTED` consulta o handle, as flags, a dimensão em pixels e as extensões Vulkan exigidas pelo SDL3. Com a janela Vulkan-capable, a ponte obtém `vkGetInstanceProcAddr` pelo SDL3, cria uma `VkInstance` própria e cria a `VkSurfaceKHR` pela API SDL3. No evento `CLIENT_STOPPING`, a superfície é destruída antes da instância.
+Depois que o cliente termina de inicializar, a Beta 1 consulta a janela SDL3 do Minecraft e as extensões Vulkan necessárias. A ponte obtém `vkGetInstanceProcAddr` pelo SDL3, cria uma `VkInstance` própria e uma `VkSurfaceKHR`, seleciona uma GPU compatível e cria o dispositivo lógico com `VK_KHR_swapchain`.
 
-Essa é apenas uma prova de inicialização: ainda não cria `VkPhysicalDevice`, `VkDevice`, filas ou swapchain e não apresenta frames. O renderizador vanilla permanece responsável por desenhar o jogo. Se a janela não tiver sido criada com `SDL_WINDOW_VULKAN`, o log orienta selecionar **Prefer Vulkan** nas configurações gráficas e reiniciar o jogo. Falhas de diagnóstico são registradas como avisos; o caminho vanilla permanece ativo.
+Em seguida, consulta capacidades, formatos e modos de apresentação da superfície. A swapchain de diagnóstico usa modo FIFO e imagens compatíveis com color attachment; o backend enumera os respectivos handles `VkImage` e registra extensão, formato e parâmetros no log. No encerramento, destrói a swapchain antes do dispositivo, e o dispositivo antes da superfície e da instância.
+
+**Limite deliberado da Beta 1:** nenhuma imagem é adquirida, nenhum comando é enviado à GPU e nenhum frame Vulkan é apresentado. O Minecraft continua usando seu renderizador normal, sem troca de framebuffer nem hooks de renderização.
+
+Se a janela não tiver sido criada com `SDL_WINDOW_VULKAN`, o log orienta selecionar **Prefer Vulkan** nas configurações gráficas e reiniciar o jogo. Falhas do diagnóstico são registradas como avisos; o caminho vanilla permanece ativo.
 
 ## Compilar
 
@@ -52,14 +56,16 @@ O JAR é gerado em `build/libs/`.
 - [x] Source sets separados para código comum e cliente.
 - [x] Ponte JNI compilada em Windows e Linux.
 - [x] Detecção de plataforma e extração da biblioteca nativa pelo JAR.
-- [x] Build Java e nativo verificado no GitHub Actions.
-- [x] Localizar e inspecionar a janela SDL3 após a inicialização do cliente.
-- [x] Consultar a flag `SDL_WINDOW_VULKAN` e listar extensões SDL3 quando disponíveis.
-- [x] Criar e destruir uma `VkInstance` diagnóstica usando as extensões do SDL3.
-- [x] Criar e destruir uma `VkSurfaceKHR` para a janela SDL3.
-- [ ] Validar a criação e o encerramento da instância/superfície dentro da instância real do Minecraft 26.3.
-- [ ] Selecionar dispositivo físico, criar `VkDevice` e filas.
-- [ ] Criar swapchain e apresentar um frame de teste.
+- [x] Inspeção da janela SDL3, tamanho em pixels e extensões Vulkan.
+- [x] Criação e destruição de uma `VkInstance` e `VkSurfaceKHR` próprias.
+- [x] Seleção de GPU com suporte a gráficos, apresentação e `VK_KHR_swapchain`.
+- [x] Criação e destruição de `VkDevice` e obtenção das filas.
+- [x] Consulta de capacidades, formatos e modos de apresentação da superfície.
+- [x] Criação e destruição de uma `VkSwapchainKHR` de diagnóstico.
+- [x] Enumeração das imagens `VkImage` da swapchain.
+- [ ] Criar image views e recursos de sincronização.
+- [ ] Adquirir uma imagem e submeter um primeiro comando Vulkan de teste.
+- [ ] Apresentar um frame de teste sem substituir ainda o renderizador vanilla.
 - [ ] Conectar o loop de renderização do Minecraft ao backend.
 - [ ] Implementar Ray Tracing e adaptar os shaders.
 
