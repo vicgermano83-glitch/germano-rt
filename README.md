@@ -1,57 +1,66 @@
 # Germano RTX
 
-Projeto independente de renderização para **Minecraft Java 26.3 + Fabric**.
+Mod independente de renderização para **Minecraft Java 26.3 + Fabric**.
 
-> **Estado desta branch:** bootstrap Fabric configurado. O núcleo Vulkan/Ray Tracing ainda não foi integrado; o mod registra a inicialização e mantém o renderizador vanilla ativo.
+> **Estado atual:** o JAR inclui o bootstrap Fabric e a ponte JNI SDL3/Vulkan. A biblioteca nativa é compilada para Windows e Linux e embutida no JAR. O renderizador vanilla continua ativo: ainda não existe apresentação de frames Vulkan nem Ray Tracing no jogo.
 
 ## Alvo de desenvolvimento
 
 - Minecraft Java: **26.3**
 - Java: **25**
-- Gradle Wrapper: **9.8.2**
-- Fabric Loom: **1.19-SNAPSHOT**, com o plugin `net.fabricmc.fabric-loom` para versões não-obfuscadas
+- Gradle: **9.8.2**
+- Fabric Loom: **1.19-SNAPSHOT**, plugin `net.fabricmc.fabric-loom`
 - Fabric Loader: **0.20.1**
 - Fabric API: **0.169.0+26.3**
 
-As versões acima acompanham o template oficial do Fabric para a branch 26.3 consultado em dezembro de 2026. Confirme novamente o template antes de atualizar a toolchain no futuro.
+## JAR e bibliotecas nativas
 
-O projeto não declara dependência do mod Radiance e não importa classes dele. O objetivo é portar e adaptar os componentes necessários para o namespace próprio `dev.vicgermano.germanort`, sem exigir que o jogador instale Radiance.
+O GitHub Actions compila a ponte nativa em duas plataformas:
+
+- Windows x86-64: `germanort.dll`
+- Linux x86-64: `libgermanort.so`
+
+As duas bibliotecas são inseridas nos recursos do JAR. Ao iniciar, o mod detecta o sistema operacional, extrai a biblioteca correspondente para a pasta `germanort` da instância e tenta carregá-la. Não é necessário copiar a DLL ou SO manualmente.
+
+A etapa de carregamento não inicializa Vulkan, não altera a janela SDL3 e não substitui o renderizador vanilla. Ela apenas carrega a biblioteca própria e registra o resultado no log. Falhas de carregamento são tratadas com aviso e fallback para o renderizador normal.
 
 ## Compilar
 
-É necessário ter o JDK 25 e Gradle 9.8.2 (ou usar o Gradle Wrapper quando os scripts forem adicionados). Na raiz do projeto:
+Requisitos:
+
+- JDK 25
+- Gradle 9.8.2
+- CMake 3.24+
+- Compilador C++20 ou mais recente
+- Vulkan-Headers
+- Visual Studio 2022 x64 no Windows ou GCC/Clang no Linux
+
+No CI, os binários nativos são gerados primeiro e baixados como artefatos antes do build Java. Para um build local que inclua a ponte nativa, coloque os binários em `src/main/resources/natives/windows-x86_64/` e `src/main/resources/natives/linux-x86_64/` antes de executar:
 
 ```bash
-gradle build
+gradle --no-daemon build
 ```
 
-O JAR será gerado em `build/libs/`.
+O JAR é gerado em `build/libs/`.
 
-Para abrir o ambiente de desenvolvimento:
+## O que já funciona e o que falta
 
-```bash
-gradle runClient
-```
+- [x] Mod Fabric independente com ID `germanort`.
+- [x] Minecraft 26.3 / Java 25 / Loom 1.19.
+- [x] Source sets separados para código comum e cliente.
+- [x] Ponte JNI compilada em Windows e Linux.
+- [x] Detecção de plataforma e extração da biblioteca nativa pelo JAR.
+- [x] Build Java e nativo verificado no GitHub Actions.
+- [ ] Consultar a janela SDL3 real dentro do Minecraft.
+- [ ] Confirmar se a instância foi criada com `SDL_WINDOW_VULKAN`.
+- [ ] Criar `VkInstance`, `VkDevice`, swapchain e apresentar um frame.
+- [ ] Conectar o loop de renderização do Minecraft ao backend.
+- [ ] Implementar Ray Tracing e adaptar os shaders.
 
-## Estado atual
+## Independência do Radiance
 
-- Projeto Fabric independente com ID `germanort`.
-- Source sets separados para código comum e código exclusivo do cliente.
-- Configuração para Minecraft 26.3, Java 25 e toolchain atual do Fabric.
-- Entrypoint de cliente sem substituição do renderizador vanilla.
-- Nenhuma DLL/SO do Radiance é carregada.
-- Backend Vulkan/Ray Tracing ainda não conectado.
+O projeto não declara dependência do mod Radiance e não carrega DLL/SO dele. A arquitetura JNI e a biblioteca nativa têm nome e namespace próprios do Germano RTX.
 
-## Próximas etapas
-
-1. Mapear e portar a camada Java de integração sem reaproveitar hooks incompatíveis.
-2. Criar o backend nativo próprio, adaptado ao SDL3 usado pelo Minecraft 26.3.
-3. Ligar Java e C++ via JNI e só então ativar os hooks de renderização.
-4. Adaptar shaders, materiais, iluminação e pós-processamento.
-5. Validar em mundo vazio e depois com entidades, resource packs e mods.
+A migração de componentes derivados de Radiance/MCVR continua sujeita às licenças GPL-3.0 e às exceções Apache-2.0/MIT registradas em [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md).
 
 Consulte [docs/PORTING_STATUS.md](docs/PORTING_STATUS.md), [docs/RENDERER_BRIDGE_DESIGN.md](docs/RENDERER_BRIDGE_DESIGN.md) e [native/README.md](native/README.md).
-
-## Nota importante
-
-O arquivo `GERMANO-RTX-ShaderPack-0.1.1.zip` que já existia no repositório foi preservado. Ele é um pacote/configuração de renderização, não substitui o código Java do mod nem o backend nativo.
