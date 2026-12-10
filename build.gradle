@@ -39,6 +39,9 @@ processResources {
 tasks.withType(JavaCompile).configureEach {
     options.release = 25
     options.encoding = "UTF-8"
+    if (name == "compileClientJava") {
+        options.headerOutputDirectory = layout.buildDirectory.dir("generated/jni").get().asFile
+    }
 }
 
 java {
