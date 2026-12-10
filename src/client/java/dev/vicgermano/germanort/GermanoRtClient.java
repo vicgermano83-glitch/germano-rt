@@ -28,7 +28,7 @@ public final class GermanoRtClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        LOGGER.info("Germano RTX Beta 1.1 Stability Fix loaded for Minecraft 26.3.");
+        LOGGER.info("Germano RTX Beta 1.2 Offscreen Resource Probe loaded for Minecraft 26.3.");
 
         if (NativeRendererBridge.loadBundled(FabricLoader.getInstance().getGameDir())) {
             LOGGER.info("Germano RTX native bridge loaded successfully.");
@@ -90,10 +90,11 @@ public final class GermanoRtClient implements ClientModInitializer {
             VulkanIsolatedSwapchainProbe isolated = probe.createIsolatedSwapchainProbe();
             VulkanDeviceProbe helperDevice = isolated.deviceProbe();
             VulkanSwapchainProbe swapchain = isolated.swapchainProbe();
+            int imageViewCount = isolated.imageViewProbe().imageViewCount();
             LOGGER.info(
-                "Germano RTX experimental isolated hidden SDL3 swapchain test passed: GPU={} VkSwapchainKHR=0x{} images={} extent={}x{} format={} colorSpace={} presentMode={} usage=0x{}. No image was acquired and no frame was presented to either window.",
+                "Germano RTX experimental isolated Vulkan resource test passed: GPU={} VkSwapchainKHR=0x{} swapchainImages={} imageViews={} extent={}x{} format={} colorSpace={} presentMode={} usage=0x{}. No image was acquired and no frame was presented to either window.",
                 helperDevice.description(), Long.toHexString(swapchain.swapchainHandle()),
-                swapchain.imageCount(), swapchain.width(), swapchain.height(),
+                swapchain.imageCount(), imageViewCount, swapchain.width(), swapchain.height(),
                 swapchain.format(), swapchain.colorSpace(), swapchain.presentMode(),
                 Integer.toHexString(swapchain.imageUsage())
             );
