@@ -234,6 +234,237 @@ def main() -> int:
     source = sources[relative].replace("context.drawString(", "context.text(")
     sources[relative] = source
 
+    # SDL-era GUI input now arrives as immutable event records instead of
+    # raw GLFW-style argument tuples. Preserve the custom editor's scaling.
+    input_imports = (
+        "import net.minecraft.client.input.CharacterEvent;\n"
+        "import net.minecraft.client.input.KeyEvent;\n"
+        "import net.minecraft.client.input.MouseButtonEvent;\n"
+        "import net.minecraft.client.input.InputWithModifiers;\n"
+    )
+    for relative in (
+        "com/radiance/client/gui/RenderPipelineScreen.java",
+        "com/radiance/client/gui/ShaderPackSettingsScreen.java",
+    ):
+        source = sources[relative]
+        import_anchor = "import net.minecraft.client.Minecraft;\n"
+        source = replace_once(
+            source, import_anchor, import_anchor + input_imports.replace(
+                "import net.minecraft.client.input.InputWithModifiers;\n", ""
+            ), f"{relative} input event imports"
+        )
+        sources[relative] = source
+
+    relative = "com/radiance/client/gui/RenderPipelineScreen.java"
+    source = sources[relative]
+    source = source.replace(
+        "import net.minecraft.client.renderer.rendertype.RenderType;",
+        "import net.minecraft.client.renderer.RenderPipelines;",
+    )
+    source = source.replace(
+        "Minecraft.getInstance().setScreen(",
+        "Minecraft.getInstance().gui.setScreen(",
+    )
+    source = source.replace(
+        "Minecraft.getInstance()\n                    .setScreen(",
+        "Minecraft.getInstance().gui\n                    .setScreen(",
+    )
+    source = replace_once(
+        source,
+        "public boolean mouseClicked(double mouseX, double mouseY, int button) {\n        if (isRebuilding())",
+        "public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {\n"
+        "        double mouseX = event.x() / GLOBAL_SCALE;\n"
+        "        double mouseY = event.y() / GLOBAL_SCALE;\n"
+        "        int button = event.button();\n"
+        "        MouseButtonEvent scaledEvent = new MouseButtonEvent(mouseX, mouseY, event.buttonInfo());\n"
+        "        if (isRebuilding())",
+        "RenderPipelineScreen mouseClicked event",
+    )
+    source = source.replace(
+        "super.mouseClicked(mouseX, mouseY, button);",
+        "super.mouseClicked(scaledEvent, doubleClick);",
+    )
+    source = replace_once(
+        source,
+        "public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX,\n"
+        "        double deltaY) {\n        if (isRebuilding())",
+        "public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {\n"
+        "        double mouseX = event.x() / GLOBAL_SCALE;\n"
+        "        double mouseY = event.y() / GLOBAL_SCALE;\n"
+        "        int button = event.button();\n"
+        "        MouseButtonEvent scaledEvent = new MouseButtonEvent(mouseX, mouseY, event.buttonInfo());\n"
+        "        if (isRebuilding())",
+        "RenderPipelineScreen mouseDragged event",
+    )
+    source = source.replace(
+        "super.mouseDragged(mouseX, mouseY, button, deltaX / GLOBAL_SCALE,\n"
+        "                deltaY / GLOBAL_SCALE);",
+        "super.mouseDragged(scaledEvent, deltaX / GLOBAL_SCALE, deltaY / GLOBAL_SCALE);",
+    )
+    source = replace_once(
+        source,
+        "public boolean mouseReleased(double mouseX, double mouseY, int button) {\n"
+        "        if (isRebuilding())",
+        "public boolean mouseReleased(MouseButtonEvent event) {\n"
+        "        double mouseX = event.x() / GLOBAL_SCALE;\n"
+        "        double mouseY = event.y() / GLOBAL_SCALE;\n"
+        "        int button = event.button();\n"
+        "        MouseButtonEvent scaledEvent = new MouseButtonEvent(mouseX, mouseY, event.buttonInfo());\n"
+        "        if (isRebuilding())",
+        "RenderPipelineScreen mouseReleased event",
+    )
+    source = source.replace(
+        "super.mouseReleased(mouseX, mouseY, button);",
+        "super.mouseReleased(scaledEvent);",
+    )
+    source = replace_once(
+        source,
+        "public boolean keyPressed(int keyCode, int scanCode, int modifiers) {",
+        "public boolean keyPressed(KeyEvent event) {",
+        "RenderPipelineScreen keyPressed event",
+    )
+    source = source.replace(
+        "super.keyPressed(keyCode, scanCode, modifiers);",
+        "super.keyPressed(event);",
+    )
+    source = replace_once(
+        source,
+        "public boolean charTyped(char chr, int modifiers) {",
+        "public boolean charTyped(CharacterEvent event) {",
+        "RenderPipelineScreen charTyped event",
+    )
+    source = source.replace("super.charTyped(chr, modifiers);", "super.charTyped(event);")
+    source = source.replace(
+        "context.blit(RenderType::guiTextured,",
+        "context.blit(RenderPipelines.GUI_TEXTURED,",
+    )
+    sources[relative] = source
+
+    # Options-screen input coordinates are not transformed.
+    relative = "com/radiance/client/gui/ShaderPackSettingsScreen.java"
+    source = sources[relative]
+    source = replace_once(
+        source,
+        "public boolean mouseClicked(double mouseX, double mouseY, int button) {",
+        "public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {\n"
+        "        double mouseX = event.x();\n        double mouseY = event.y();\n"
+        "        int button = event.button();",
+        "ShaderPackSettingsScreen mouseClicked event",
+    )
+    source = source.replace(
+        "super.mouseClicked(mouseX, mouseY, button);",
+        "super.mouseClicked(event, doubleClick);",
+    )
+    source = replace_once(
+        source,
+        "public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX,\n"
+        "        double deltaY) {",
+        "public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {\n"
+        "        double mouseY = event.y();\n        int button = event.button();",
+        "ShaderPackSettingsScreen mouseDragged event",
+    )
+    source = source.replace(
+        "super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);",
+        "super.mouseDragged(event, deltaX, deltaY);",
+    )
+    source = replace_once(
+        source,
+        "public boolean mouseReleased(double mouseX, double mouseY, int button) {",
+        "public boolean mouseReleased(MouseButtonEvent event) {\n"
+        "        int button = event.button();",
+        "ShaderPackSettingsScreen mouseReleased event",
+    )
+    source = source.replace(
+        "super.mouseReleased(mouseX, mouseY, button);",
+        "super.mouseReleased(event);",
+    )
+    sources[relative] = source
+
+    # A custom OptionsList.Entry now contributes its content only; the list
+    # owns the row geometry and exposes it through the inherited accessors.
+    relative = "com/radiance/client/util/CategoryVideoOptionEntry.java"
+    source = sources[relative]
+    source = replace_once(
+        source,
+        "public void extractRenderState(GuiGraphicsExtractor context, int index, int y, int x, int entryWidth,\n"
+        "        int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {",
+        "public void extractContent(GuiGraphicsExtractor context, int mouseX, int mouseY, "
+        "boolean hovered, float tickDelta) {",
+        "CategoryVideoOptionEntry extractContent signature",
+    )
+    source = source.replace(
+        "this.client.font, this.text, parent.getWidth() / 2 - this.textWidth / 2,\n"
+        "            y + entryHeight - 9 - 1, CommonColors.WHITE",
+        "this.client.font, this.text, getContentXMiddle() - this.textWidth / 2,\n"
+        "            getContentY() + getContentHeight() - 10, CommonColors.WHITE",
+    )
+    sources[relative] = source
+
+    # EditBox no longer filters keystrokes with Predicate<String>. The
+    # existing strict responders still commit only valid numeric values.
+    relative = "com/radiance/client/gui/AttributeWidgetUtil.java"
+    source = sources[relative]
+    filter_matches = re.findall(r"\s*tf\.setFilter\([\s\S]*?\);\n", source)
+    if len(filter_matches) != 3:
+        raise ValueError(
+            f"AttributeWidgetUtil expected 3 legacy EditBox filters, found {len(filter_matches)}"
+        )
+    source = re.sub(r"\s*tf\.setFilter\([\s\S]*?\);\n", "\n", source)
+    source = source.replace(
+        "import net.minecraft.client.renderer.rendertype.RenderType;",
+        "import net.minecraft.client.renderer.RenderPipelines;",
+    )
+    source = source.replace(
+        "import com.mojang.blaze3d.systems.RenderSystem;\n",
+        "",
+    )
+    source = replace_once(
+        source,
+        "private static class ResetIconButton extends Button {",
+        "private static class ResetIconButton extends Button.Plain {",
+        "ResetIconButton base class",
+    )
+    source = replace_once(
+        source,
+        "protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {\n"
+        "            super.extractWidgetRenderState(context, mouseX, mouseY, delta);",
+        "protected void extractContents(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {\n"
+        "            super.extractContents(context, mouseX, mouseY, delta);",
+        "ResetIconButton content extraction hook",
+    )
+    source = re.sub(
+        r"\s*int color = active \? 0xFFFFFFFF : 0xFFA0A0A0;\s*"
+        r"RenderSystem\.setShaderColor\([\s\S]*?\);\s*",
+        "\n\n            ",
+        source,
+        count=1,
+    )
+    source = source.replace("            RenderSystem.setShaderColor(1f, 1f, 1f, 1f);\n", "")
+    source = replace_once(
+        source,
+        "private static class EnumAttributeButton extends Button implements ConfigValueWidget {",
+        "private static class EnumAttributeButton extends Button.Plain implements ConfigValueWidget {",
+        "EnumAttributeButton base class",
+    )
+    source = replace_once(
+        source,
+        "protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {\n"
+        "            syncFromConfig();\n"
+        "            super.extractWidgetRenderState(context, mouseX, mouseY, delta);",
+        "protected void extractContents(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {\n"
+        "            syncFromConfig();\n"
+        "            super.extractContents(context, mouseX, mouseY, delta);",
+        "EnumAttributeButton content extraction hook",
+    )
+    on_press_count = source.count("public void onPress() {")
+    if on_press_count != 2:
+        raise ValueError(f"Expected 2 custom Button.onPress methods, found {on_press_count}")
+    source = source.replace(
+        "public void onPress() {",
+        "public void onPress(InputWithModifiers input) {",
+    )
+    sources[relative] = source
+
     for relative, source in sources.items():
         path = root / relative
         path.write_text(source, encoding="utf-8")
