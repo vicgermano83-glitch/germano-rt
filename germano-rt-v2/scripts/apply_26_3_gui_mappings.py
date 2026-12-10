@@ -404,6 +404,10 @@ def main() -> int:
     # existing strict responders still commit only valid numeric values.
     relative = "com/radiance/client/gui/AttributeWidgetUtil.java"
     source = sources[relative]
+    source = source.replace(
+        "import net.minecraft.client.gui.Font;",
+        "import net.minecraft.client.gui.Font;\\nimport net.minecraft.client.input.InputWithModifiers;",
+    )
     filter_matches = re.findall(r"\s*tf\.setFilter\([\s\S]*?\);\n", source)
     if len(filter_matches) != 3:
         raise ValueError(
