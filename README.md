@@ -24,7 +24,7 @@ As duas bibliotecas são inseridas nos recursos do JAR. Ao iniciar, o mod detect
 
 Depois que o cliente termina de inicializar, a Beta 1 consulta a janela SDL3 do Minecraft e as extensões Vulkan necessárias. A ponte obtém `vkGetInstanceProcAddr` pelo SDL3, cria uma `VkInstance` própria e uma `VkSurfaceKHR`, seleciona uma GPU compatível e cria o dispositivo lógico com `VK_KHR_swapchain`.
 
-Em seguida, consulta capacidades, formatos e modos de apresentação da superfície. A swapchain de diagnóstico usa modo FIFO e imagens compatíveis com color attachment; o backend enumera os respectivos handles `VkImage` e registra extensão, formato e parâmetros no log. No encerramento, destrói a swapchain antes do dispositivo, e o dispositivo antes da superfície e da instância.
+Em seguida, cria uma pequena janela auxiliar SDL3 oculta com Vulkan, separada da janela nativa do Minecraft, e uma superfície e um dispositivo próprios para o teste da swapchain. Consulta capacidades, formatos e modos de apresentação dessa superfície auxiliar; cria uma swapchain FIFO com imagens compatíveis com color attachment e enumera os handles `VkImage`. No encerramento, destrói swapchain, dispositivo, superfície e janela auxiliar em ordem segura. A swapchain original do Minecraft nunca é tocada.
 
 **Limite deliberado da Beta 1:** nenhuma imagem é adquirida, nenhum comando é enviado à GPU e nenhum frame Vulkan é apresentado. O Minecraft continua usando seu renderizador normal, sem troca de framebuffer nem hooks de renderização.
 
@@ -61,7 +61,8 @@ O JAR é gerado em `build/libs/`.
 - [x] Seleção de GPU com suporte a gráficos, apresentação e `VK_KHR_swapchain`.
 - [x] Criação e destruição de `VkDevice` e obtenção das filas.
 - [x] Consulta de capacidades, formatos e modos de apresentação da superfície.
-- [x] Criação e destruição de uma `VkSwapchainKHR` de diagnóstico.
+- [x] Criação de uma janela SDL3 auxiliar oculta, separada da janela do Minecraft.
+- [x] Criação e destruição de uma `VkSwapchainKHR` de diagnóstico nessa janela auxiliar.
 - [x] Enumeração das imagens `VkImage` da swapchain.
 - [ ] Criar image views e recursos de sincronização.
 - [ ] Adquirir uma imagem e submeter um primeiro comando Vulkan de teste.
