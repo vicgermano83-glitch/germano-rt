@@ -71,12 +71,14 @@ def main() -> int:
             "public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta)",
             f"{relative} Screen render override",
         )
-        source = replace_once(
-            source,
-            "super.render(context, mouseX, mouseY, delta);",
-            "super.extractRenderState(context, mouseX, mouseY, delta);",
-            f"{relative} super render call",
-        )
+        super_render = "super.render(context, mouseX, mouseY, delta);"
+        super_extract = "super.extractRenderState(context, mouseX, mouseY, delta);"
+        if super_render in source:
+            source = replace_once(
+                source, super_render, super_extract, f"{relative} super render call"
+            )
+        elif relative != "com/radiance/client/gui/RenderPipelineScreen.java":
+            raise ValueError(f"{relative}: expected Screen super render call")
         if "this.renderBackground(context, mouseX, mouseY, delta);" in source:
             source = source.replace(
                 "this.renderBackground(context, mouseX, mouseY, delta);",
@@ -198,6 +200,10 @@ def main() -> int:
 """
     source = source[:start] + bezier + source[end:]
     sources[relative] = source
+
+    # The video-options header entry also uses the deferred GUI text API.
+    relative = "com/radiance/client/util/CategoryVideoOptionEntry.java"
+    sources[relative] = sources[relative].replace("context.drawString(", "context.text(")
 
     # Tooltip extraction in the shader-pack screen now consumes tooltip parts.
     relative = "com/radiance/client/gui/ShaderPackScreen.java"
