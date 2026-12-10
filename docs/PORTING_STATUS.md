@@ -50,15 +50,18 @@ As versões devem ser verificadas novamente antes de uma atualização futura.
 - Registrar o tamanho em pixels, flags da janela e extensões SDL3 exigidas pelo Vulkan, quando disponíveis.
 - Manter a inspeção somente de leitura; nenhuma troca de renderer ou criação de superfície nesta fase.
 
-### Fase 3 — superfície SDL3 e backend nativo (próxima)
+### Fase 3 — instância, superfície e backend nativo (em andamento)
 
-- Confirmar no Minecraft real que o handle Java corresponde à janela SDL3 esperada.
-- Confirmar que a janela foi criada com `SDL_WINDOW_VULKAN` e validar as extensões reportadas.
-- Criar uma abstração própria para `VkInstance`, seleção de dispositivo e filas.
-- Criar e destruir a superfície Vulkan pela API SDL3.
-- Atualizar o ciclo de vida da janela, resize, sincronização e shutdown.
-- Apresentar um frame de teste sem substituir ainda o renderizador vanilla.
-- Auditar as licenças e portar somente os componentes necessários do MCVR.
+- [x] Confirmar no Minecraft real que o handle Java corresponde à janela SDL3 esperada.
+- [x] Confirmar que a janela foi criada com `SDL_WINDOW_VULKAN` e validar as extensões reportadas.
+- [x] Criar uma `VkInstance` própria usando `vkGetInstanceProcAddr` fornecido pelo SDL3.
+- [x] Criar e destruir a `VkSurfaceKHR` pela API SDL3.
+- [x] Registrar a limpeza da superfície e da instância no ciclo de vida de encerramento do cliente.
+- [ ] Validar criação e destruição em uma nova sessão real do Minecraft 26.3.
+- [ ] Selecionar dispositivo físico, identificar famílias de filas e criar `VkDevice`.
+- [ ] Implementar resize, sincronização e gestão de recursos.
+- [ ] Criar swapchain e apresentar um frame de teste sem substituir ainda o renderizador vanilla.
+- [ ] Auditar as licenças e portar somente os componentes necessários do MCVR.
 
 ### Fase 4 — integração com Minecraft e shaders
 
@@ -79,4 +82,4 @@ As versões devem ser verificadas novamente antes de uma atualização futura.
 
 ## Limite desta entrega
 
-Esta branch continua sendo um bootstrap com diagnóstico. Ela **não cria uma superfície Vulkan, não apresenta frames e não ativa Ray Tracing nem DLSS**. A próxima prova depende de executar o JAR dentro do Minecraft 26.3 e conferir as mensagens no log.
+Esta branch continua sendo um bootstrap com uma prova inicial do backend. Ela cria e destrói uma `VkInstance` e uma `VkSurfaceKHR`, mas **não cria dispositivo, filas ou swapchain, não apresenta frames e não ativa Ray Tracing nem DLSS**. A próxima prova depende de executar o novo JAR dentro do Minecraft 26.3 e conferir as mensagens de criação e encerramento no log.
