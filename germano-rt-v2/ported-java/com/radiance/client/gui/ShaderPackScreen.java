@@ -90,6 +90,15 @@ public class ShaderPackScreen extends Screen {
         return label;
     }
 
+    private static boolean isLegacyColor(ChatFormatting formatting) {
+        return switch (formatting) {
+            case BLACK, DARK_BLUE, DARK_GREEN, DARK_AQUA, DARK_RED, DARK_PURPLE,
+                GOLD, GRAY, DARK_GRAY, BLUE, GREEN, AQUA, RED, LIGHT_PURPLE,
+                YELLOW, WHITE -> true;
+            default -> false;
+        };
+    }
+
     private Component parseLegacyFormattedText(String raw) {
         if (raw == null || raw.isEmpty()) {
             return Component.empty();
@@ -111,7 +120,7 @@ public class ShaderPackScreen extends Screen {
 
                     if (formatting == ChatFormatting.RESET) {
                         style = Style.EMPTY;
-                    } else if (formatting.getColor() != null) {
+                    } else if (isLegacyColor(formatting)) {
                         style = style.applyLegacyFormat(formatting);
                     } else {
                         style = style.applyFormat(formatting);
