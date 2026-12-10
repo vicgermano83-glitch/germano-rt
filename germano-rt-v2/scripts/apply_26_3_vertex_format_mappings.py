@@ -314,11 +314,11 @@ public final class PBRVertexFormats {
     path = vertex_dir / "StorageVertexConsumerProvider.java"
     source = path.read_text(encoding="utf-8")
     source = source.replace(
-        "import net.minecraft.client.renderer.MultiBufferSource;\\n", ""
+        "import net.minecraft.client.renderer.MultiBufferSource;\n", ""
     )
     source = source.replace(" implements MultiBufferSource {", " {")
     source = source.replace(
-        "    @Override\\n    public VertexConsumer getBuffer(RenderType renderLayer)",
+        "    @Override\n    public VertexConsumer getBuffer(RenderType renderLayer)",
         "    public VertexConsumer getBuffer(RenderType renderLayer)",
     )
     source = source.replace(
@@ -344,10 +344,10 @@ public final class PBRVertexFormats {
     path = vertex_dir / "StorageOutlineVertexConsumerProvider.java"
     source = path.read_text(encoding="utf-8")
     source = source.replace(
-        "import com.mojang.blaze3d.vertex.VertexMultiConsumer;\\n", ""
+        "import com.mojang.blaze3d.vertex.VertexMultiConsumer;\n", ""
     )
     source = source.replace(
-        "import net.minecraft.client.renderer.MultiBufferSource;\\n", ""
+        "import net.minecraft.client.renderer.MultiBufferSource;\n", ""
     )
     source = source.replace(" implements MultiBufferSource {", " {")
     source = source.replace(
@@ -481,9 +481,9 @@ public final class PBRVertexFormats {
         }
     }
 """
-    if not source.endswith("}\\n"):
+    if not source.endswith("}\n"):
         raise ValueError("StorageOutlineVertexConsumerProvider must end with a class brace and newline")
-    source = source[:-2] + "\\n" + composite_code + "}\\n"
+    source = source[:-2] + "\n" + composite_code + "}\n"
 
     path.write_text(source, encoding="utf-8")
 
