@@ -234,6 +234,12 @@ public final class PBRVertexFormats {
     }
 
     @Override
+    public VertexConsumer setUv3(float u, float v) {
+        // Neither packed Germano PBR format contains a third UV attribute.
+        return this;
+    }
+
+    @Override
     public VertexConsumer setLineWidth(float lineWidth) {
         // This consumer only backs the PBR quad formats; there is no line-width
         // attribute in either layout. Keep the interface contract without
@@ -248,6 +254,12 @@ public final class PBRVertexFormats {
         """        @Override
         public VertexConsumer setNormal(float x, float y, float z) {
             delegate.setNormal(x, y, z);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv3(float u, float v) {
+            delegate.setUv3(u, v);
             return this;
         }
     }
@@ -277,6 +289,12 @@ public final class PBRVertexFormats {
 }
 """,
         """            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv3(float u, float v) {
+            delegate.setUv3(u, v);
+            return this;
         }
 
         @Override
@@ -316,6 +334,45 @@ public final class PBRVertexFormats {
     # Outline wrappers should forward line-width state to their delegate.
     path = vertex_dir / "StorageOutlineVertexConsumerProvider.java"
     source = path.read_text(encoding="utf-8")
+    source = replace_once(
+        source,
+        """        @Override
+        public VertexConsumer setColor(int red, int green, int blue, int alpha) {
+            return this;
+        }
+""",
+        """        @Override
+        public VertexConsumer setColor(int red, int green, int blue, int alpha) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setColor(int argb) {
+            return this;
+        }
+""",
+        "OutlineVertexConsumer setColor(int)",
+    )
+    source = replace_once(
+        source,
+        """        @Override
+        public VertexConsumer setUv2(int u, int v) {
+            return this;
+        }
+""",
+        """        @Override
+        public VertexConsumer setUv2(int u, int v) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv3(float u, float v) {
+            this.delegate.setUv3(u, v);
+            return this;
+        }
+""",
+        "OutlineVertexConsumer setUv3",
+    )
     source = replace_once(
         source,
         """        @Override
