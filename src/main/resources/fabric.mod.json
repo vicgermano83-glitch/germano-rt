@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "germanort",
+  "version": "${version}",
+  "name": "Germano RTX",
+  "description": "Standalone Fabric renderer project. The Vulkan and ray-tracing backend is still under development.",
+  "authors": [
+    "VicGermano"
+  ],
+  "contact": {
+    "sources": "https://github.com/vicgermano83-glitch/germano-rt"
+  },
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.vicgermano.germanort.GermanoRtClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "26.3",
+    "java": ">=25"
+  }
+}
