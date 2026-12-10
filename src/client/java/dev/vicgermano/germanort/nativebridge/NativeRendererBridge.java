@@ -135,6 +135,23 @@ public final class NativeRendererBridge {
         nativeDestroyVulkanSurface(vkInstanceHandle, vkSurfaceHandle);
     }
 
+    /**
+     * Creates an isolated Vulkan instance and an SDL3 surface for diagnostics.
+     * No device, swapchain, or presentation queue is created.
+     */
+    public static long[] createVulkanProbe(long sdlWindowHandle) {
+        requireLoaded();
+        return nativeCreateVulkanProbe(sdlWindowHandle);
+    }
+
+    /**
+     * Destroys the diagnostic surface before destroying its Vulkan instance.
+     */
+    public static void destroyVulkanProbe(long vkInstanceHandle, long vkSurfaceHandle) {
+        requireLoaded();
+        nativeDestroyVulkanProbe(vkInstanceHandle, vkSurfaceHandle);
+    }
+
     private static void requireLoaded() {
         if (!loaded) {
             throw new IllegalStateException(
@@ -147,4 +164,6 @@ public final class NativeRendererBridge {
     private static native String[] nativeGetVulkanInstanceExtensions(long sdlWindowHandle);
     private static native long nativeCreateVulkanSurface(long sdlWindowHandle, long vkInstanceHandle);
     private static native void nativeDestroyVulkanSurface(long vkInstanceHandle, long vkSurfaceHandle);
+    private static native long[] nativeCreateVulkanProbe(long sdlWindowHandle);
+    private static native void nativeDestroyVulkanProbe(long vkInstanceHandle, long vkSurfaceHandle);
 }
