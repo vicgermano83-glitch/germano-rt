@@ -13,6 +13,13 @@ def replace_once(source: str, old: str, new: str, label: str) -> str:
     return source.replace(old, new, 1)
 
 
+def replace_at_least(source: str, old: str, new: str, minimum: int, label: str) -> str:
+    count = source.count(old)
+    if count < minimum:
+        raise ValueError(f"{label}: expected at least {minimum} matches, got {count}")
+    return source.replace(old, new)
+
+
 def main() -> int:
     if len(sys.argv) != 2:
         print("usage: apply_26_3_vertex_format_mappings.py <ported-java-root>", file=sys.stderr)
