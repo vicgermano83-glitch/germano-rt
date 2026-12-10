@@ -86,6 +86,23 @@ https://wiki.fabricmc.net/tutorial:event_index
 
 Before implementing listeners, verify the exact generic callback signatures against the Fabric API version pinned in `gradle.properties`. The Event Index is useful for lifecycle ordering but is not a substitute for checking the versioned API source and method signatures.
 
+## 26.3 deferred GUI extraction migration
+
+The CI run [48435765298](https://github.com/vicgermano83-glitch/germano-rt/actions/runs/48435765298) applied a dedicated GUI migration script to six Germano RTX sources:
+
+- `ModuleAttributeScreen`
+- `RenderPipelineScreen`
+- `AttributeWidgetUtil`
+- `ShaderPackScreen`
+- `ShaderPackSettingsScreen`
+- `CategoryVideoOptionEntry`
+
+The migration changes the old `GuiGraphics` drawing model to `GuiGraphicsExtractor`, maps screen and list-entry callbacks to deferred extraction hooks, updates custom widget extraction, moves text and tooltip calls to the current API, changes texture blits to `RenderPipelines.GUI_TEXTURED`, and uses the 2D matrix stack. The pipeline editor's connector curves are now emitted as small GUI rectangles instead of relying on the old `RenderType.gui()` path.
+
+**Compile result:** none of these six files appeared in the javac diagnostics for run 48435765298. The overall Java compile still fails, with diagnostics in 43 other source files (the CI probe captures up to 500 diagnostics). This is compile-level evidence only; no in-game GUI behavior has been tested.
+
+The migration script is `scripts/apply_26_3_gui_mappings.py`. It intentionally does not alter the world renderer, PBR vertex pipeline, SDL/OpenGL lifecycle, or Vulkan backend.
+
 ## Recommended implementation order
 
 1. Define a 26.3 frame bridge that captures world, entity, particle, and UI render state without relying on the old immediate-mode buffer provider.
