@@ -1,14 +1,17 @@
 package dev.vicgermano.germanort.nativebridge;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 /**
  * Thin JNI boundary to the SDL3 runtime already loaded by Minecraft/LWJGL.
- * The native library is optional; vanilla rendering remains untouched if it
- * has not been installed in the game directory.
+ * The native library is bundled in the mod JAR for supported x64 platforms.
  */
 public final class NativeRendererBridge {
     private static volatile boolean loaded;
@@ -17,6 +20,60 @@ public final class NativeRendererBridge {
     private NativeRendererBridge() {
     }
 
+    /**
+     * Extracts the platform library bundled in the mod JAR and loads it.
+     * No SDL calls are made here; the Minecraft window remains untouched.
+     */
+    public static synchronized boolean loadBundled(Path gameDirectory) {
+        Objects.requireNonNull(gameDirectory, "gameDirectory");
+        if (loaded) {
+            return true;
+        }
+
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        String arch = System.getProperty("os.arch", "").toLowerCase(Locale.ROOT);
+        String resource;
+        String fileName;
+
+        if ((os.contains("win")) && (arch.equals("amd64") || arch.equals("x86_64"))) {
+            resource = "/natives/windows-x86_64/germanort.dll";
+            fileName = "germanort.dll";
+        } else if (os.contains("linux")
+            && (arch.equals("amd64") || arch.equals("x86_64"))) {
+            resource = "/natives/linux-x86_64/libgermanort.so";
+            fileName = "libgermanort.so";
+        } else {
+            loadError = "No bundled Germano RTX native library for platform: " + os + " / " + arch;
+            return false;
+        }
+
+        Path library = gameDirectory.resolve("germanort").resolve(fileName)
+            .toAbsolutePath().normalize();
+
+        try (InputStream input = NativeRendererBridge.class.getResourceAsStream(resource)) {
+            if (input == null) {
+                loadError = "Bundled native resource is missing from the JAR: " + resource;
+                return false;
+            }
+
+            Files.createDirectories(library.getParent());
+            Files.copy(input, library, StandardCopyOption.REPLACE_EXISTING);
+            System.load(library.toString());
+
+            loaded = true;
+            loadError = "";
+            return true;
+        } catch (IOException | LinkageError | SecurityException error) {
+            loadError = error.getMessage() == null
+                ? error.getClass().getSimpleName()
+                : error.getMessage();
+            return false;
+        }
+    }
+
+    /**
+     * Optional development path for a manually installed native library.
+     */
     public static synchronized boolean load(Path gameDirectory) {
         Objects.requireNonNull(gameDirectory, "gameDirectory");
         if (loaded) {
@@ -37,7 +94,7 @@ public final class NativeRendererBridge {
             loaded = true;
             loadError = "";
             return true;
-        } catch (UnsatisfiedLinkError | SecurityException error) {
+        } catch (LinkageError | SecurityException error) {
             loadError = error.getMessage() == null
                 ? error.getClass().getSimpleName()
                 : error.getMessage();
