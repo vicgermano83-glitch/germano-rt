@@ -74,12 +74,14 @@ Na Beta 1.1, o caminho padrão só carrega a biblioteca JNI empacotada. Não con
 
 ## Beta 1.3 — Staged Vulkan Diagnostics
 
-O diagnóstico experimental agora possui duas etapas independentes:
+O diagnóstico experimental possui dois caminhos:
 
-1. -Dgermanort.enableVulkanDiagnostics=true: consulta a janela SDL3 e, somente se ela tiver SDL_WINDOW_VULKAN, cria a instância/superfície diagnóstica e verifica o dispositivo/filas compatíveis com a superfície principal.
-2. -Dgermanort.enableIsolatedSwapchainProbe=true, junto com a primeira propriedade: cria a janela auxiliar oculta, superfície, dispositivo, swapchain e image views.
+1. Somente -Dgermanort.enableVulkanDiagnostics=true: consulta a janela SDL3 e, somente se ela tiver SDL_WINDOW_VULKAN, cria uma instância/superfície diagnóstica e verifica o dispositivo/filas compatíveis com a superfície principal. Esse caminho não cria swapchain.
+2. Com -Dgermanort.enableVulkanDiagnostics=true e -Dgermanort.enableIsolatedSwapchainProbe=true: executa o teste completo em uma janela SDL3 auxiliar oculta. A janela auxiliar recebe sua própria VkInstance, VkSurfaceKHR, VkDevice, swapchain e image views. Este caminho não consulta o handle da janela do Minecraft nem cria recursos Vulkan para ela.
 
-Quando a janela SDL3 não é Vulkan-capable (por exemplo, uma inicialização em OpenGL), a rotina para antes de criar qualquer objeto Vulkan do Germano RTX. Os logs indicam explicitamente que o teste de image views não foi executado.
+Antes do teste completo, um smoke test chama os métodos JNI de criação e destruição de image views com argumentos inválidos, que são rejeitados antes de qualquer operação Vulkan. Isso verifica se os símbolos JNI estão resolvidos sem criar objetos Vulkan.
+
+O teste auxiliar não adquire imagens, não submete comandos e não apresenta frames. O modo padrão continua sem criar janelas ou recursos gráficos adicionais.
 
 O teste mais recente do usuário mostrou duas inicializações diferentes: uma em Vulkan com ImmediatelyFast carregado e outra em OpenGL sem ImmediatelyFast. A segunda abriu e fechou um mundo normalmente, mas não percorreu os testes Vulkan. Esse resultado não prova que ImmediatelyFast seja a causa da regressão; indica que o backend escolhido precisa ser mantido constante nos próximos testes.
 
@@ -92,6 +94,14 @@ O teste da Beta 1.3 chegou às etapas 1/5 a 4/5 do teste auxiliar: janela SDL3, 
 A causa foi identificada no código-fonte: as funções JNI de criação e destruição de image views estavam depois do fechamento do bloco `extern "C"`. Assim, o compilador C++ podia exportar nomes decorados, diferentes dos nomes JNI esperados pela JVM. A Beta 1.4 move ambas as definições para um bloco de linkage C explícito.
 
 O CMake também passou a gerar o cabeçalho JNI diretamente das declarações Java e incluí-lo na compilação C++. Isso mantém a assinatura Java/C++ sincronizada em builds futuros. A compilação bem-sucedida ainda não substitui o teste em runtime; a etapa 5/5 precisa ser validada novamente com a DLL nova.
+
+## Beta 1.5 — Independent Vulkan Probe
+
+A Beta 1.5 remove uma dependência desnecessária que existia no teste chamado isolado: a versão anterior reutilizava a VkInstance criada para a janela do Minecraft. Agora, quando as duas propriedades de diagnóstico são ativadas, o caminho completo pula o diagnóstico da janela principal e cria uma janela SDL3 auxiliar com sua própria VkInstance e superfície.
+
+O teste continua desativado por padrão. A ordem de limpeza é image views, swapchain, dispositivo, superfície/instância auxiliar e janela SDL3 auxiliar. O smoke test JNI chama os dois métodos nativos de image view sem handles válidos e espera a rejeição de argumentos antes de qualquer chamada Vulkan.
+
+A compilação bem-sucedida não comprova que o teste é visualmente inofensivo no computador do usuário. A Beta 1.5 ainda precisa de validação em runtime com ambas as propriedades ativadas; até lá, mantenha-as desativadas no perfil normal.
 
 ## Referências técnicas consultadas
 
