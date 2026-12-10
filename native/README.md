@@ -1,36 +1,36 @@
 # Backend nativo SDL3/Vulkan
 
-Esta pasta contém a primeira ponte JNI independente do Germano RTX.
+Esta pasta contém a ponte JNI independente do Germano RTX, que usa a instância SDL3 já carregada pelo Minecraft/LWJGL.
 
-## Implementado
+## Implementado na Beta 1
 
-- Resolução dinâmica dos símbolos da instância SDL3 já carregada pelo LWJGL.
-- Nenhuma segunda cópia de SDL3 é carregada.
-- Leitura do tamanho em pixels da janela do Minecraft.
-- Verificação da flag `SDL_WINDOW_VULKAN`.
-- Consulta dos nomes das extensões Vulkan necessárias.
-- Criação e destruição de uma `VkSurfaceKHR` a partir de uma `VkInstance` fornecida pelo futuro backend.
-- Compilação automatizada para Windows x86-64 e Linux x86-64.
-- Empacotamento das bibliotecas nativas no JAR final.
+- Resolução dinâmica dos símbolos do SDL3 sem carregar uma segunda cópia.
+- Consulta do handle, tamanho em pixels e flag `SDL_WINDOW_VULKAN` da janela do Minecraft.
+- Consulta das extensões Vulkan necessárias pelo SDL3.
+- Criação e destruição da `VkInstance` e da `VkSurfaceKHR` de diagnóstico.
+- Seleção de uma GPU com suporte a filas gráficas e apresentação na superfície.
+- Criação do `VkDevice`, obtenção das filas e habilitação de `VK_KHR_swapchain`.
+- Consulta das capacidades, formatos e modos de apresentação da superfície.
+- Criação da `VkSwapchainKHR` e enumeração dos handles `VkImage` retornados.
+- Destruição dos recursos em ordem inversa de dependência.
+- Compilação automatizada para Windows x86-64 e Linux x86-64 e empacotamento no JAR.
 
-A ponte não cria uma instância nem um dispositivo Vulkan. Isso continua sendo responsabilidade da etapa seguinte.
+## Caminho de diagnóstico
 
-## Carregamento no mod
+1. O Java obtém o handle SDL3 fornecido pelo Minecraft.
+2. A ponte usa `SDL_Vulkan_GetVkGetInstanceProcAddr` e as extensões SDL3 exigidas.
+3. Cria uma instância Vulkan independente e uma superfície para a janela.
+4. Enumera GPUs e escolhe uma que suporte a superfície, gráficos e `VK_KHR_swapchain`.
+5. Cria o dispositivo lógico e obtém as filas de gráficos e apresentação.
+6. Consulta capacidades, formatos, dimensões e modos da superfície; cria uma swapchain com FIFO e uso `COLOR_ATTACHMENT`.
+7. Enumera os handles das imagens da swapchain e devolve os metadados ao Java.
+8. No encerramento, destrói swapchain, dispositivo, superfície e instância nessa ordem.
 
-O JAR contém a biblioteca da plataforma. Durante a inicialização do cliente, `NativeRendererBridge`:
+## Limite deliberado da Beta 1
 
-1. Detecta Windows/Linux e arquitetura x86-64.
-2. Extrai a biblioteca para `<game directory>/germanort/`.
-3. Executa `System.load` com o caminho absoluto.
-4. Registra sucesso ou uma mensagem de erro, mantendo o renderizador vanilla.
+A swapchain é criada e suas imagens são enumeradas, mas nenhuma imagem é adquirida, nenhum buffer de comandos é submetido e nenhum frame é apresentado. Não há image views, semáforos ou fences nesta etapa. O renderizador vanilla continua ativo e a janela SDL3 continua pertencendo ao Minecraft.
 
-O carregamento não chama SDL nem altera a janela. O acesso ao handle e à superfície Vulkan será executado em uma etapa separada, depois de confirmar o estado da janela do Minecraft.
-
-## Requisito de janela para criar superfície
-
-`SDL_Vulkan_CreateSurface` exige que a janela tenha sido criada com `SDL_WINDOW_VULKAN`. Se a janela estiver usando OpenGL, a ponte recusa a criação da superfície com uma mensagem clara. Não converte o handle SDL em GLFW.
-
-A rota inicial de apresentação exigirá que Minecraft crie sua janela com Vulkan. Isso ainda precisa ser confirmado em uma instância real do jogo.
+A ponte não chama `SDL_Quit`, não descarrega a biblioteca SDL3 e não altera o ciclo de vida da janela do jogo. Se o diagnóstico falhar, o mod registra o erro e deixa o renderizador vanilla em funcionamento.
 
 ## Build nativo
 
@@ -55,15 +55,3 @@ Windows:
 cmake -S native -B native/build -A x64
 cmake --build native/build --config Release --parallel
 ```
-
-## Limites atuais
-
-- Ainda não cria `VkInstance` nem `VkDevice`.
-- Ainda não cria swapchain nem envia frames.
-- Ainda não substitui o framebuffer do jogo.
-- A rota inicial requer uma janela SDL3 criada com Vulkan.
-- O fallback para OpenGL precisa de um alvo de apresentação separado, específico por plataforma.
-- A janela SDL pertence ao Minecraft; a ponte não a destrói nem altera seu ciclo de vida.
-- O backend não deve chamar `SDL_Quit` nem descarregar a biblioteca SDL3 do processo.
-
-Ray Tracing, shaders, sincronização e apresentação de frames são etapas seguintes.
