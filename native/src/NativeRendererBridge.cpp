@@ -1152,3 +1152,135 @@ Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeDestroyVul
 }
 
 } // extern "C"
+
+
+JNIEXPORT jlongArray JNICALL
+Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeCreateVulkanImageViews(
+    JNIEnv *env, jclass, jlong rawInstance, jlong rawDevice, jint rawFormat,
+    jlongArray rawImages) {
+    if (!ensureApi(env)) return nullptr;
+    if (rawInstance == 0 || rawDevice == 0 || rawFormat <= 0 || rawImages == nullptr) {
+        throwJava(env, "java/lang/IllegalArgumentException",
+                  "A valid Vulkan instance, device, format, and image array are required.");
+        return nullptr;
+    }
+
+    const jsize count = env->GetArrayLength(rawImages);
+    if (count <= 0 || count > 64) {
+        throwJava(env, "java/lang/IllegalArgumentException",
+                  "The Vulkan image-view probe accepts between 1 and 64 images.");
+        return nullptr;
+    }
+
+    std::vector<jlong> imageValues(static_cast<std::size_t>(count));
+    env->GetLongArrayRegion(rawImages, 0, count, imageValues.data());
+    if (env->ExceptionCheck()) return nullptr;
+
+    PFN_vkGetInstanceProcAddr getProcAddr = getVulkanProcAddr(env);
+    if (!getProcAddr) return nullptr;
+    const VkInstance instance = fromJavaLong<VkInstance>(rawInstance);
+    const VkDevice device = fromJavaLong<VkDevice>(rawDevice);
+    const auto getDeviceProcAddr = reinterpret_cast<PFN_vkGetDeviceProcAddr>(
+        getProcAddr(instance, "vkGetDeviceProcAddr"));
+    if (!getDeviceProcAddr) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "Vulkan loader did not expose vkGetDeviceProcAddr.");
+        return nullptr;
+    }
+
+    const auto createImageView = reinterpret_cast<PFN_vkCreateImageView>(
+        getDeviceProcAddr(device, "vkCreateImageView"));
+    const auto destroyImageView = reinterpret_cast<PFN_vkDestroyImageView>(
+        getDeviceProcAddr(device, "vkDestroyImageView"));
+    if (!createImageView || !destroyImageView) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "Vulkan image-view entry points are unavailable.");
+        return nullptr;
+    }
+
+    std::vector<VkImageView> views;
+    views.reserve(static_cast<std::size_t>(count));
+    for (jlong rawImage : imageValues) {
+        if (rawImage == 0) {
+            for (VkImageView view : views) destroyImageView(device, view, nullptr);
+            throwJava(env, "java/lang/IllegalArgumentException",
+                      "The swapchain image array contains a null VkImage.");
+            return nullptr;
+        }
+
+        VkImageViewCreateInfo info{};
+        info.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+        info.image = fromJavaLong<VkImage>(rawImage);
+        info.viewType = VK_IMAGE_VIEW_TYPE_2D;
+        info.format = static_cast<VkFormat>(rawFormat);
+        info.components.r = VK_COMPONENT_SWIZZLE_IDENTITY;
+        info.components.g = VK_COMPONENT_SWIZZLE_IDENTITY;
+        info.components.b = VK_COMPONENT_SWIZZLE_IDENTITY;
+        info.components.a = VK_COMPONENT_SWIZZLE_IDENTITY;
+        info.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+        info.subresourceRange.baseMipLevel = 0;
+        info.subresourceRange.levelCount = 1;
+        info.subresourceRange.baseArrayLayer = 0;
+        info.subresourceRange.layerCount = 1;
+
+        VkImageView view = VK_NULL_HANDLE;
+        const VkResult result = createImageView(device, &info, nullptr, &view);
+        if (result != VK_SUCCESS || view == VK_NULL_HANDLE) {
+            for (VkImageView created : views) destroyImageView(device, created, nullptr);
+            throwJava(env, "java/lang/IllegalStateException",
+                      "vkCreateImageView failed with VkResult " + std::to_string(result) + ".");
+            return nullptr;
+        }
+        views.push_back(view);
+    }
+
+    std::vector<jlong> outputValues;
+    outputValues.reserve(views.size());
+    for (VkImageView view : views) outputValues.push_back(toJavaLong(view));
+
+    jlongArray output = env->NewLongArray(static_cast<jsize>(outputValues.size()));
+    if (!output) {
+        for (VkImageView view : views) destroyImageView(device, view, nullptr);
+        return nullptr;
+    }
+    env->SetLongArrayRegion(output, 0, static_cast<jsize>(outputValues.size()), outputValues.data());
+    if (env->ExceptionCheck()) {
+        for (VkImageView view : views) destroyImageView(device, view, nullptr);
+        return nullptr;
+    }
+    return output;
+}
+
+JNIEXPORT void JNICALL
+Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeDestroyVulkanImageViews(
+    JNIEnv *env, jclass, jlong rawInstance, jlong rawDevice, jlongArray rawViews) {
+    if (!ensureApi(env) || rawInstance == 0 || rawDevice == 0 || rawViews == nullptr) return;
+
+    const jsize count = env->GetArrayLength(rawViews);
+    if (count <= 0 || count > 64) return;
+    std::vector<jlong> values(static_cast<std::size_t>(count));
+    env->GetLongArrayRegion(rawViews, 0, count, values.data());
+    if (env->ExceptionCheck()) return;
+
+    PFN_vkGetInstanceProcAddr getProcAddr = getVulkanProcAddr(env);
+    if (!getProcAddr) return;
+    const VkInstance instance = fromJavaLong<VkInstance>(rawInstance);
+    const VkDevice device = fromJavaLong<VkDevice>(rawDevice);
+    const auto getDeviceProcAddr = reinterpret_cast<PFN_vkGetDeviceProcAddr>(
+        getProcAddr(instance, "vkGetDeviceProcAddr"));
+    if (!getDeviceProcAddr) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "Vulkan loader did not expose vkGetDeviceProcAddr while destroying image views.");
+        return;
+    }
+    const auto destroyImageView = reinterpret_cast<PFN_vkDestroyImageView>(
+        getDeviceProcAddr(device, "vkDestroyImageView"));
+    if (!destroyImageView) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "vkDestroyImageView is unavailable.");
+        return;
+    }
+    for (jlong rawView : values) {
+        if (rawView != 0) destroyImageView(device, fromJavaLong<VkImageView>(rawView), nullptr);
+    }
+}
