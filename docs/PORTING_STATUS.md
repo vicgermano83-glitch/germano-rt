@@ -12,7 +12,7 @@ O README do Radiance descreve fontes para Minecraft 1.20.1, 1.21.1 e 1.21.4, e m
 
 ## Toolchain desta branch
 
-A configuração foi atualizada para acompanhar o template oficial do Fabric na branch 26.3:
+A configuração acompanha o template oficial do Fabric na branch 26.3:
 
 - Minecraft **26.3**
 - Java **25**
@@ -33,7 +33,7 @@ As versões devem ser verificadas novamente antes de uma atualização futura.
 
 ## Plano de migração
 
-### Fase 1 — base independente (concluída nesta branch)
+### Fase 1 — base independente (concluída)
 
 - Criar o mod Fabric com ID próprio: `germanort`.
 - Fixar o alvo em Minecraft 26.3.
@@ -41,20 +41,24 @@ As versões devem ser verificadas novamente antes de uma atualização futura.
 - Não declarar nem carregar o mod Radiance como dependência.
 - Manter o renderizador vanilla ativo enquanto a integração está incompleta.
 
-### Fase 2 — contrato e camada Java (em andamento)
+### Fase 2 — contrato e diagnóstico da janela (concluída)
 
 - Mapear os pontos de integração do Radiance e suas dependências JNI.
 - Definir uma API Java própria no namespace `dev.vicgermano.germanort`.
-- Não importar mixins de renderização de 1.21.4 sem validar seus alvos e descritores para 26.3.
-- Manter a inicialização do backend atrás de uma verificação explícita de disponibilidade.
+- Criar uma ponte JNI própria para consultar a janela SDL3 e as extensões Vulkan.
+- Acionar o diagnóstico pelo evento Fabric `ClientLifecycleEvents.CLIENT_STARTED`, depois da inicialização do cliente.
+- Registrar o tamanho em pixels, flags da janela e extensões SDL3 exigidas pelo Vulkan, quando disponíveis.
+- Manter a inspeção somente de leitura; nenhuma troca de renderer ou criação de superfície nesta fase.
 
-### Fase 3 — superfície SDL3 e backend nativo
+### Fase 3 — superfície SDL3 e backend nativo (próxima)
 
-- Criar uma abstração de apresentação independente de GLFW.
-- Implementar um caminho SDL3 para obter extensões Vulkan, consultar dimensões e criar a superfície Vulkan.
+- Confirmar no Minecraft real que o handle Java corresponde à janela SDL3 esperada.
+- Confirmar que a janela foi criada com `SDL_WINDOW_VULKAN` e validar as extensões reportadas.
+- Criar uma abstração própria para `VkInstance`, seleção de dispositivo e filas.
+- Criar e destruir a superfície Vulkan pela API SDL3.
 - Atualizar o ciclo de vida da janela, resize, sincronização e shutdown.
-- Portar as partes necessárias do MCVR para uma biblioteca própria e regenerar os cabeçalhos JNI.
-- Compilar para Windows x86-64 com C++23, CMake, MSVC 2022 e Vulkan SDK.
+- Apresentar um frame de teste sem substituir ainda o renderizador vanilla.
+- Auditar as licenças e portar somente os componentes necessários do MCVR.
 
 ### Fase 4 — integração com Minecraft e shaders
 
@@ -68,10 +72,11 @@ As versões devem ser verificadas novamente antes de uma atualização futura.
 - Minecraft 26.3: https://www.minecraft.net/en-us/article/minecraft-java-edition-26-3
 - Fabric para Minecraft 26.3: https://fabricmc.net/2026/09/15/263.html
 - Fabric Example Mod, branch 26.3: https://github.com/FabricMC/fabric-example-mod/tree/26.3
+- Fabric API 0.169.0+26.3, fonte de `ClientLifecycleEvents`: https://github.com/FabricMC/fabric-api/blob/0.169.0%2B26.3/fabric-lifecycle-events-v1/src/client/java/net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientLifecycleEvents.java
 - Radiance Java: https://github.com/Minecraft-Radiance/Radiance
 - MCVR JNI RendererProxy: https://github.com/Minecraft-Radiance/MCVR/blob/main/src/core/middleware/com_radiance_client_proxy_vulkan_RendererProxy.cpp
 - MCVR window surface: https://github.com/Minecraft-Radiance/MCVR/blob/main/src/core/vulkan/window_surface.hpp
 
 ## Limite desta entrega
 
-Esta branch ainda é um bootstrap. Ela **não ativa Ray Tracing, não cria uma superfície Vulkan SDL3 e não carrega DLSS**. A primeira validação é compilar e iniciar sem crash; a prova de renderização só virá após a camada Java, a superfície SDL3 e o backend nativo funcionarem juntos.
+Esta branch continua sendo um bootstrap com diagnóstico. Ela **não cria uma superfície Vulkan, não apresenta frames e não ativa Ray Tracing nem DLSS**. A próxima prova depende de executar o JAR dentro do Minecraft 26.3 e conferir as mensagens no log.
