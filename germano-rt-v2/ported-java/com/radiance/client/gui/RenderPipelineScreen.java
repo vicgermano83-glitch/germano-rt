@@ -804,7 +804,7 @@ public class RenderPipelineScreen extends Screen {
                 }
                 activePresetSelector = null;
             }
-            if (button == 0 && AttributeWidgetUtil.isVerticalScrollbarMouseOver(mouseX, mouseY,
+            if (button == 1 && AttributeWidgetUtil.isVerticalScrollbarMouseOver(mouseX, mouseY,
                 scaledW(), presetListTopY(), presetViewportHeight(), presetContentHeight())) {
                 presetScrollbarDragging = true;
                 presetScrollbarDragOffsetY = AttributeWidgetUtil.verticalScrollbarDragOffsetY(mouseY,
@@ -818,12 +818,12 @@ public class RenderPipelineScreen extends Screen {
         }
 
         for (ModuleNode node : nodes) {
-            if (button == 0 && isDeleteClicked(node, mouseX, mouseY)) {
+            if (button == 1 && isDeleteClicked(node, mouseX, mouseY)) {
                 deleteNode(node);
                 return true;
             }
 
-            if (button == 0 && isGearClicked(node, mouseX, mouseY)) {
+            if (button == 1 && isGearClicked(node, mouseX, mouseY)) {
                 Minecraft.getInstance().gui
                     .setScreen(new ModuleAttributeScreen(this, node.module));
                 return true;
@@ -836,10 +836,10 @@ public class RenderPipelineScreen extends Screen {
             ImageConfig current = (clickedIn != null) ? clickedIn : clickedOut;
 
             if (current != null) {
-                if (button == 0) {
+                if (button == 1) {
                     handleLocalConnection(current, clickedOut != null);
                     return true;
-                } else if (button == 1) {
+                } else if (button == 3) {
                     boolean isConnected = moduleConnections.stream()
                         .anyMatch(l -> l.src == current || l.dst == current);
 
@@ -872,16 +872,16 @@ public class RenderPipelineScreen extends Screen {
             if (mouseX >= node.module.x && mouseX <= node.module.x + node.width && mouseY >= (
                 node.module.y + HEADER_HEIGHT) && mouseY <= (node.module.y + HEADER_HEIGHT
                 + node.height())) {
-                if (button == 0) {
+                if (button == 1) {
                     draggedNode = node;
-                } else if (button == 1) {
+                } else if (button == 3) {
                     isPanning = true;
                 }
                 return true;
             }
         }
 
-        if (button == 1 || button == 0) {
+        if (button == 3 || button == 1) {
             isPanning = true;
             return true;
         }
@@ -915,11 +915,8 @@ public class RenderPipelineScreen extends Screen {
             return true;
         }
 
-        mouseX /= GLOBAL_SCALE;
-        mouseY /= GLOBAL_SCALE;
-
         if (mode == Mode.PRESET) {
-            if (presetScrollbarDragging && button == 0) {
+            if (presetScrollbarDragging && button == 1) {
                 presetScrollY = AttributeWidgetUtil.scrollFromVerticalScrollbarDrag(mouseY,
                     presetScrollbarDragOffsetY, presetListTopY(), presetViewportHeight(),
                     presetContentHeight());
@@ -928,7 +925,7 @@ public class RenderPipelineScreen extends Screen {
             return super.mouseDragged(scaledEvent, deltaX / GLOBAL_SCALE, deltaY / GLOBAL_SCALE);
         }
 
-        if (super.mouseDragged(mouseX, mouseY, button, deltaX / GLOBAL_SCALE,
+        if (super.mouseDragged(scaledEvent, deltaX / GLOBAL_SCALE,
             deltaY / GLOBAL_SCALE)) {
             lastMouseX = mouseX;
             lastMouseY = mouseY;
@@ -938,10 +935,10 @@ public class RenderPipelineScreen extends Screen {
         double dx = mouseX - lastMouseX;
         double dy = mouseY - lastMouseY;
 
-        if (button == 0 && draggedNode != null) {
+        if (button == 1 && draggedNode != null) {
             draggedNode.module.x += dx;
             draggedNode.module.y += dy;
-        } else if (isPanning && (button == 1 || button == 0)) {
+        } else if (isPanning && (button == 3 || button == 1)) {
             for (ModuleNode node : nodes) {
                 node.module.x += dx;
                 node.module.y += dy;
@@ -967,7 +964,7 @@ public class RenderPipelineScreen extends Screen {
         mouseX /= GLOBAL_SCALE;
         mouseY /= GLOBAL_SCALE;
 
-        if (button == 0 && presetScrollbarDragging) {
+        if (button == 1 && presetScrollbarDragging) {
             presetScrollbarDragging = false;
             return true;
         }

@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -88,7 +89,7 @@ public class ModuleAttributeScreen extends Screen {
     public void onClose() {
         Pipeline.getModuleAttributes(module);
         Pipeline.savePipeline();
-        Minecraft.getInstance().setScreen(parent);
+        Minecraft.getInstance().gui.setScreen(parent);
     }
 
     @Override
@@ -204,8 +205,11 @@ public class ModuleAttributeScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 0 && AttributeWidgetUtil.isVerticalScrollbarMouseOver(mouseX, mouseY,
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
+        if (button == 1 && AttributeWidgetUtil.isVerticalScrollbarMouseOver(mouseX, mouseY,
             this.width, listTopY(), viewportHeight(), visibleContentHeight())) {
             scrollbarDragging = true;
             scrollbarDragOffsetY = AttributeWidgetUtil.verticalScrollbarDragOffsetY(mouseY,
@@ -214,27 +218,29 @@ public class ModuleAttributeScreen extends Screen {
                 scrollbarDragOffsetY, listTopY(), viewportHeight(), visibleContentHeight());
             return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX,
-        double deltaY) {
-        if (scrollbarDragging && button == 0) {
+    public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
+        double mouseY = event.y();
+        int button = event.button();
+        if (scrollbarDragging && button == 1) {
             scrollY = AttributeWidgetUtil.scrollFromVerticalScrollbarDrag(mouseY,
                 scrollbarDragOffsetY, listTopY(), viewportHeight(), visibleContentHeight());
             return true;
         }
-        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+        return super.mouseDragged(event, deltaX, deltaY);
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (button == 0 && scrollbarDragging) {
+    public boolean mouseReleased(MouseButtonEvent event) {
+        int button = event.button();
+        if (button == 1 && scrollbarDragging) {
             scrollbarDragging = false;
             return true;
         }
-        return super.mouseReleased(mouseX, mouseY, button);
+        return super.mouseReleased(event);
     }
 
     private int listTopY() {

@@ -117,11 +117,11 @@ public class ShaderPackSettingsScreen extends Screen {
         syncResetAllButton();
         super.extractRenderState(context, mouseX, mouseY, delta);
 
-        context.text(font, Component.translatable(TITLE), 10, HEADER_HEIGHT + 8,
+        context.drawString(font, Component.translatable(TITLE), 10, HEADER_HEIGHT + 8,
             0xFFEAEAEA);
 
         if (groups.isEmpty()) {
-            context.text(font, Component.translatable(NO_ATTRIBUTES), 10, 60,
+            context.drawString(font, Component.translatable(NO_ATTRIBUTES), 10, 60,
                 0xFFB0B0B0);
             return;
         }
@@ -162,7 +162,7 @@ public class ShaderPackSettingsScreen extends Screen {
                 AttributeWidgetUtil.TooltipFocus rowFocus = AttributeWidgetUtil.tooltipFocus(
                     ROW_LEFT, y, this.width - ROW_RIGHT, y + ROW_HEIGHT);
                 if (visible) {
-                    context.text(font, label, ROW_LEFT, y + 6, 0xFFD0D0D0);
+                    context.drawString(font, label, ROW_LEFT, y + 6, 0xFFD0D0D0);
                     if (mouseX >= ROW_LEFT && mouseX <= ROW_LEFT + font.width(label)
                         && mouseY >= y + 4 && mouseY <= y + 18) {
                         hoveredConfig = row.cfg;
@@ -214,7 +214,7 @@ public class ShaderPackSettingsScreen extends Screen {
         }
 
         if (!hasVisibleRows) {
-            context.text(font, Component.translatable(NO_ATTRIBUTES), 10, 60,
+            context.drawString(font, Component.translatable(NO_ATTRIBUTES), 10, 60,
                 0xFFB0B0B0);
             return;
         }

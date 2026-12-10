@@ -6,6 +6,7 @@ import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
 import net.minecraft.client.gui.components.Button;
@@ -53,14 +54,14 @@ public class ShaderPackScreen extends Screen {
             .build());
 
         addRenderableWidget(Button.builder(Component.translatable(SHADER_SETTINGS),
-                button -> Minecraft.getInstance().setScreen(new ShaderPackSettingsScreen(this)))
+                button -> Minecraft.getInstance().gui.setScreen(new ShaderPackSettingsScreen(this)))
             .bounds(footerX + FOOTER_BUTTON_WIDTH + FOOTER_BUTTON_GAP, footerY, FOOTER_BUTTON_WIDTH, 20)
             .build());
     }
 
     @Override
     public void onClose() {
-        Minecraft.getInstance().setScreen(parent);
+        Minecraft.getInstance().gui.setScreen(parent);
     }
 
     @Override
@@ -110,7 +111,7 @@ public class ShaderPackScreen extends Screen {
 
                     if (formatting == ChatFormatting.RESET) {
                         style = Style.EMPTY;
-                    } else if (formatting.isColor()) {
+                    } else if (formatting.getColor() != null) {
                         style = style.applyLegacyFormat(formatting);
                     } else {
                         style = style.applyFormat(formatting);
@@ -169,12 +170,12 @@ public class ShaderPackScreen extends Screen {
         }
 
         @Override
-        public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            ShaderPackEntry entry = this.getEntryAtPosition(mouseX, mouseY);
+        public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+            ShaderPackEntry entry = this.getEntryAtPosition(event.x(), event.y());
             if (entry != null && !Pipeline.isShaderPackSelectable(entry.choice)) {
                 return true;
             }
-            return super.mouseClicked(mouseX, mouseY, button);
+            return super.mouseClicked(event, doubleClick);
         }
 
         private Component getHoveredTooltip() {
@@ -190,22 +191,14 @@ public class ShaderPackScreen extends Screen {
             }
 
             @Override
-            public void extractRenderState(GuiGraphicsExtractor context,
-                               int index,
-                               int y,
-                               int x,
-                               int entryWidth,
-                               int entryHeight,
-                               int mouseX,
-                               int mouseY,
-                               boolean hovered,
-                               float tickDelta) {
+            public void extractContent(GuiGraphicsExtractor context, int mouseX, int mouseY,
+                               boolean hovered, float tickDelta) {
                 int textColor = Pipeline.isShaderPackSelectable(this.choice) ? 0xFFFFFF : 0x9A9A9A;
                 context.centeredText(
                     ShaderPackScreen.this.font,
                     ShaderPackScreen.this.buildLabel(this.choice),
-                    ShaderPackListWidget.this.width / 2,
-                    y + entryHeight / 2 - 9 / 2,
+                    getContentXMiddle(),
+                    getContentY() + getContentHeight() / 2 - 9 / 2,
                     textColor
                 );
             }
@@ -216,7 +209,7 @@ public class ShaderPackScreen extends Screen {
             }
 
             @Override
-            public boolean mouseClicked(double mouseX, double mouseY, int button) {
+            public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
                 if (!Pipeline.isShaderPackSelectable(this.choice)) {
                     return true;
                 }
@@ -224,7 +217,7 @@ public class ShaderPackScreen extends Screen {
                 if (Pipeline.setShaderPack(this.choice, false)) {
                     Pipeline.savePipeline();
                 }
-                return super.mouseClicked(mouseX, mouseY, button);
+                return super.mouseClicked(event, doubleClick);
             }
 
             @Override
