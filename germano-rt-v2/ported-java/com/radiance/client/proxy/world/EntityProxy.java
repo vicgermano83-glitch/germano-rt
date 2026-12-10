@@ -1,9 +1,9 @@
 package com.radiance.client.proxy.world;
 
-import static com.mojang.blaze3d.vertex.VertexFormat.Mode.LINES;
-import static com.mojang.blaze3d.vertex.VertexFormat.Mode.LINE_STRIP;
-import static com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS;
-import static com.mojang.blaze3d.vertex.VertexFormat.Mode.TRIANGLE_STRIP;
+import static com.mojang.renderpearl.api.vertex.VertexFormat.Mode.LINES;
+import static com.mojang.renderpearl.api.vertex.VertexFormat.Mode.LINE_STRIP;
+import static com.mojang.renderpearl.api.vertex.VertexFormat.Mode.QUADS;
+import static com.mojang.renderpearl.api.vertex.VertexFormat.Mode.TRIANGLE_STRIP;
 import static org.lwjgl.system.MemoryUtil.memAddress;
 
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -55,7 +55,7 @@ import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.renderer.ItemInHandRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderBuffers;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.ShapeRenderer;
 import net.minecraft.client.renderer.ViewArea;
 import net.minecraft.client.renderer.WeatherEffectRenderer;

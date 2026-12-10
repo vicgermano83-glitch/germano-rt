@@ -3,7 +3,7 @@ package com.radiance.client.proxy.vulkan;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
 import com.radiance.client.profiler.Profiler;
 import com.radiance.client.shader.ShaderDefinition;
 import com.radiance.client.shader.ShaderField;

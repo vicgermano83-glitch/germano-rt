@@ -1,7 +1,7 @@
 package com.radiance.mixin_related.extensions.vulkan_render_integration;
 
 import com.mojang.blaze3d.shaders.Uniform;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import java.util.List;
 

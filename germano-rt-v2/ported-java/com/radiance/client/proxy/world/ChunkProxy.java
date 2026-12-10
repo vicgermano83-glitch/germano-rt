@@ -1,6 +1,6 @@
 package com.radiance.client.proxy.world;
 
-import static com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS;
+import static com.mojang.renderpearl.api.vertex.VertexFormat.Mode.QUADS;
 import static org.lwjgl.system.MemoryUtil.memAddress;
 
 import com.mojang.blaze3d.vertex.MeshData;
@@ -34,7 +34,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.SectionBufferBuilderPack;
 import net.minecraft.client.renderer.ViewArea;
 import net.minecraft.client.renderer.chunk.RenderChunkRegion;
