@@ -400,8 +400,6 @@ def main() -> int:
     )
     optional_path.write_text(optional_source, encoding="utf-8")
 
-    sources[relative] = source
-
     # SDL-era GUI input now arrives as immutable event records instead of
     # raw GLFW-style argument tuples. Preserve the custom editor's scaling.
     input_imports = (
