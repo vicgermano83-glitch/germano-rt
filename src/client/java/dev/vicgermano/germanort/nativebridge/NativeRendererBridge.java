@@ -145,6 +145,25 @@ public final class NativeRendererBridge {
     }
 
     /**
+     * Creates a logical device with graphics and presentation queues for the SDL3 surface.
+     * VK_KHR_swapchain is enabled, but no swapchain is created.
+     */
+    public static long[] createVulkanDeviceProbe(long vkInstanceHandle, long vkSurfaceHandle) {
+        requireLoaded();
+        return nativeCreateVulkanDeviceProbe(vkInstanceHandle, vkSurfaceHandle);
+    }
+
+    public static String describePhysicalDevice(long vkInstanceHandle, long physicalDeviceHandle) {
+        requireLoaded();
+        return nativeDescribePhysicalDevice(vkInstanceHandle, physicalDeviceHandle);
+    }
+
+    public static void destroyVulkanDeviceProbe(long vkInstanceHandle, long vkDeviceHandle) {
+        requireLoaded();
+        nativeDestroyVulkanDeviceProbe(vkInstanceHandle, vkDeviceHandle);
+    }
+
+    /**
      * Destroys the diagnostic surface before destroying its Vulkan instance.
      */
     public static void destroyVulkanProbe(long vkInstanceHandle, long vkSurfaceHandle) {
@@ -166,4 +185,7 @@ public final class NativeRendererBridge {
     private static native void nativeDestroyVulkanSurface(long vkInstanceHandle, long vkSurfaceHandle);
     private static native long[] nativeCreateVulkanProbe(long sdlWindowHandle);
     private static native void nativeDestroyVulkanProbe(long vkInstanceHandle, long vkSurfaceHandle);
+    private static native long[] nativeCreateVulkanDeviceProbe(long vkInstanceHandle, long vkSurfaceHandle);
+    private static native String nativeDescribePhysicalDevice(long vkInstanceHandle, long physicalDeviceHandle);
+    private static native void nativeDestroyVulkanDeviceProbe(long vkInstanceHandle, long vkDeviceHandle);
 }

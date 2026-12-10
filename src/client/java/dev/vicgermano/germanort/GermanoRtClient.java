@@ -2,6 +2,7 @@ package dev.vicgermano.germanort;
 
 import dev.vicgermano.germanort.nativebridge.NativeRendererBridge;
 import dev.vicgermano.germanort.nativebridge.SdlWindowHandle;
+import dev.vicgermano.germanort.nativebridge.VulkanDeviceProbe;
 import dev.vicgermano.germanort.nativebridge.VulkanProbe;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -72,9 +73,22 @@ public final class GermanoRtClient implements ClientModInitializer {
             VulkanProbe probe = VulkanProbe.create(windowHandle);
             vulkanProbe = probe;
             LOGGER.info(
-                "Germano RTX diagnostic Vulkan VkInstance=0x{} VkSurfaceKHR=0x{} created successfully. No VkDevice, swapchain, or frame was created.",
+                "Germano RTX diagnostic Vulkan VkInstance=0x{} VkSurfaceKHR=0x{} created successfully.",
                 Long.toHexString(probe.instanceHandle()),
                 Long.toHexString(probe.surfaceHandle())
+            );
+
+            VulkanDeviceProbe device = probe.createDeviceProbe();
+            LOGGER.info("Germano RTX selected Vulkan physical device: {}", device.description());
+            LOGGER.info(
+                "Germano RTX VkDevice=0x{} created; graphics queue=0x{} (family {}), "
+                    + "presentation queue=0x{} (family {}); VK_KHR_swapchain enabled. "
+                    + "No swapchain or frame was created.",
+                Long.toHexString(device.deviceHandle()),
+                Long.toHexString(device.graphicsQueueHandle()),
+                device.graphicsQueueFamilyIndex(),
+                Long.toHexString(device.presentQueueHandle()),
+                device.presentQueueFamilyIndex()
             );
         } catch (RuntimeException | LinkageError error) {
             LOGGER.warn(

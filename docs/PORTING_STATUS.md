@@ -50,15 +50,17 @@ As versões devem ser verificadas novamente antes de uma atualização futura.
 - Registrar o tamanho em pixels, flags da janela e extensões SDL3 exigidas pelo Vulkan, quando disponíveis.
 - Manter a inspeção somente de leitura; nenhuma troca de renderer ou criação de superfície nesta fase.
 
-### Fase 3 — instância, superfície e backend nativo (em andamento)
+### Fase 3 — instância, superfície e dispositivo Vulkan (em andamento)
 
 - [x] Confirmar no Minecraft real que o handle Java corresponde à janela SDL3 esperada.
 - [x] Confirmar que a janela foi criada com `SDL_WINDOW_VULKAN` e validar as extensões reportadas.
 - [x] Criar uma `VkInstance` própria usando `vkGetInstanceProcAddr` fornecido pelo SDL3.
 - [x] Criar e destruir a `VkSurfaceKHR` pela API SDL3.
 - [x] Registrar a limpeza da superfície e da instância no ciclo de vida de encerramento do cliente.
-- [ ] Validar criação e destruição em uma nova sessão real do Minecraft 26.3.
-- [ ] Selecionar dispositivo físico, identificar famílias de filas e criar `VkDevice`.
+- [ ] Validar criação/destruição da instância, superfície e dispositivo em uma nova sessão real do Minecraft 26.3.
+- [x] Enumerar GPUs e selecionar uma que suporte gráficos, apresentação na superfície SDL3 e `VK_KHR_swapchain`.
+- [x] Criar `VkDevice` e obter as filas gráficas e de apresentação.
+- [ ] Consultar capacidades, formatos e modos de apresentação da superfície.
 - [ ] Implementar resize, sincronização e gestão de recursos.
 - [ ] Criar swapchain e apresentar um frame de teste sem substituir ainda o renderizador vanilla.
 - [ ] Auditar as licenças e portar somente os componentes necessários do MCVR.
@@ -82,4 +84,4 @@ As versões devem ser verificadas novamente antes de uma atualização futura.
 
 ## Limite desta entrega
 
-Esta branch continua sendo um bootstrap com uma prova inicial do backend. Ela cria e destrói uma `VkInstance` e uma `VkSurfaceKHR`, mas **não cria dispositivo, filas ou swapchain, não apresenta frames e não ativa Ray Tracing nem DLSS**. A próxima prova depende de executar o novo JAR dentro do Minecraft 26.3 e conferir as mensagens de criação e encerramento no log.
+Esta branch continua sendo um bootstrap com uma prova inicial do backend. A alpha.5 enumera GPUs compatíveis com a superfície SDL3, escolhe uma com fila gráfica e de apresentação, cria um `VkDevice`, obtém as filas e habilita `VK_KHR_swapchain`. **Ainda não cria swapchain, não apresenta frames e não ativa Ray Tracing nem DLSS.** A próxima prova depende de executar o novo JAR dentro do Minecraft 26.3 e conferir a GPU selecionada e a limpeza dos recursos no log.

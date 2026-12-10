@@ -1,7 +1,9 @@
 #include <jni.h>
 #include <vulkan/vulkan.h>
 
+#include <algorithm>
 #include <cstdint>
+#include <limits>
 #include <mutex>
 #include <sstream>
 #include <string>
@@ -431,6 +433,370 @@ Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeDestroyVul
     const VkInstance instance = fromJavaLong<VkInstance>(rawInstance);
     const VkSurfaceKHR surface = fromJavaLong<VkSurfaceKHR>(rawSurface);
     destroyVulkanHandles(getProcAddr, instance, surface);
+}
+
+
+JNIEXPORT jlongArray JNICALL
+Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeCreateVulkanDeviceProbe(
+    JNIEnv *env, jclass, jlong rawInstance, jlong rawSurface) {
+    if (!ensureApi(env)) return nullptr;
+    if (rawInstance == 0 || rawSurface == 0) {
+        throwJava(env, "java/lang/IllegalArgumentException",
+                  "VkInstance and VkSurfaceKHR handles are required to select a Vulkan device.");
+        return nullptr;
+    }
+
+    const VkInstance instance = fromJavaLong<VkInstance>(rawInstance);
+    const VkSurfaceKHR surface = fromJavaLong<VkSurfaceKHR>(rawSurface);
+    PFN_vkGetInstanceProcAddr getProcAddr = getVulkanProcAddr(env);
+    if (!getProcAddr) return nullptr;
+
+    const auto enumeratePhysicalDevices = reinterpret_cast<PFN_vkEnumeratePhysicalDevices>(
+        getProcAddr(instance, "vkEnumeratePhysicalDevices"));
+    const auto getPhysicalDeviceProperties = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties>(
+        getProcAddr(instance, "vkGetPhysicalDeviceProperties"));
+    const auto getQueueFamilyProperties = reinterpret_cast<PFN_vkGetPhysicalDeviceQueueFamilyProperties>(
+        getProcAddr(instance, "vkGetPhysicalDeviceQueueFamilyProperties"));
+    const auto getSurfaceSupport = reinterpret_cast<PFN_vkGetPhysicalDeviceSurfaceSupportKHR>(
+        getProcAddr(instance, "vkGetPhysicalDeviceSurfaceSupportKHR"));
+    const auto enumerateDeviceExtensions = reinterpret_cast<PFN_vkEnumerateDeviceExtensionProperties>(
+        getProcAddr(instance, "vkEnumerateDeviceExtensionProperties"));
+    const auto createDevice = reinterpret_cast<PFN_vkCreateDevice>(
+        getProcAddr(instance, "vkCreateDevice"));
+    const auto getDeviceProcAddr = reinterpret_cast<PFN_vkGetDeviceProcAddr>(
+        getProcAddr(instance, "vkGetDeviceProcAddr"));
+
+    if (!enumeratePhysicalDevices || !getPhysicalDeviceProperties ||
+        !getQueueFamilyProperties || !getSurfaceSupport ||
+        !enumerateDeviceExtensions || !createDevice || !getDeviceProcAddr) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "The Vulkan loader did not expose the functions required for physical-device selection.");
+        return nullptr;
+    }
+
+    std::uint32_t physicalDeviceCount = 0;
+    VkResult result = enumeratePhysicalDevices(instance, &physicalDeviceCount, nullptr);
+    if (result != VK_SUCCESS || physicalDeviceCount == 0) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "vkEnumeratePhysicalDevices failed or returned no devices (VkResult " +
+                  std::to_string(result) + ").");
+        return nullptr;
+    }
+
+    std::vector<VkPhysicalDevice> physicalDevices(physicalDeviceCount);
+    result = enumeratePhysicalDevices(instance, &physicalDeviceCount, physicalDevices.data());
+    if (result != VK_SUCCESS) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "Could not read the Vulkan physical-device list (VkResult " +
+                  std::to_string(result) + ").");
+        return nullptr;
+    }
+    physicalDevices.resize(physicalDeviceCount);
+
+    struct Candidate {
+        VkPhysicalDevice physicalDevice = VK_NULL_HANDLE;
+        VkPhysicalDeviceProperties properties{};
+        std::uint32_t graphicsFamily = 0;
+        std::uint32_t presentFamily = 0;
+        std::uint64_t score = 0;
+    };
+
+    constexpr std::uint32_t invalidFamily = std::numeric_limits<std::uint32_t>::max();
+    std::vector<Candidate> candidates;
+    candidates.reserve(physicalDevices.size());
+
+    for (VkPhysicalDevice physicalDevice : physicalDevices) {
+        Candidate candidate{};
+        candidate.physicalDevice = physicalDevice;
+        getPhysicalDeviceProperties(physicalDevice, &candidate.properties);
+
+        std::uint32_t extensionCount = 0;
+        VkResult extensionResult = enumerateDeviceExtensions(
+            physicalDevice, nullptr, &extensionCount, nullptr);
+        if (extensionResult != VK_SUCCESS || extensionCount == 0) continue;
+
+        std::vector<VkExtensionProperties> deviceExtensions(extensionCount);
+        extensionResult = enumerateDeviceExtensions(
+            physicalDevice, nullptr, &extensionCount, deviceExtensions.data());
+        if (extensionResult != VK_SUCCESS) continue;
+
+        bool hasSwapchainExtension = false;
+        for (const auto &extension : deviceExtensions) {
+            if (std::string(extension.extensionName) == VK_KHR_SWAPCHAIN_EXTENSION_NAME) {
+                hasSwapchainExtension = true;
+                break;
+            }
+        }
+        if (!hasSwapchainExtension) continue;
+
+        std::uint32_t familyCount = 0;
+        getQueueFamilyProperties(physicalDevice, &familyCount, nullptr);
+        if (familyCount == 0) continue;
+
+        std::vector<VkQueueFamilyProperties> families(familyCount);
+        getQueueFamilyProperties(physicalDevice, &familyCount, families.data());
+        families.resize(familyCount);
+
+        std::uint32_t firstGraphicsFamily = invalidFamily;
+        std::uint32_t firstPresentFamily = invalidFamily;
+        std::uint32_t graphicsFamily = invalidFamily;
+        std::uint32_t presentFamily = invalidFamily;
+
+        for (std::uint32_t familyIndex = 0; familyIndex < familyCount; ++familyIndex) {
+            const auto &family = families[familyIndex];
+            if (family.queueCount == 0) continue;
+
+            const bool supportsGraphics =
+                (family.queueFlags & VK_QUEUE_GRAPHICS_BIT) != 0;
+            VkBool32 supportsPresent = VK_FALSE;
+            const VkResult surfaceResult = getSurfaceSupport(
+                physicalDevice, familyIndex, surface, &supportsPresent);
+            if (surfaceResult != VK_SUCCESS) continue;
+
+            if (supportsGraphics && firstGraphicsFamily == invalidFamily) {
+                firstGraphicsFamily = familyIndex;
+            }
+            if (supportsPresent == VK_TRUE && firstPresentFamily == invalidFamily) {
+                firstPresentFamily = familyIndex;
+            }
+
+            if (supportsGraphics && supportsPresent == VK_TRUE) {
+                graphicsFamily = familyIndex;
+                presentFamily = familyIndex;
+                break;
+            }
+        }
+
+        if (graphicsFamily == invalidFamily) graphicsFamily = firstGraphicsFamily;
+        if (presentFamily == invalidFamily) presentFamily = firstPresentFamily;
+        if (graphicsFamily == invalidFamily || presentFamily == invalidFamily) continue;
+
+        candidate.graphicsFamily = graphicsFamily;
+        candidate.presentFamily = presentFamily;
+
+        switch (candidate.properties.deviceType) {
+            case VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU:
+                candidate.score = 10000;
+                break;
+            case VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU:
+                candidate.score = 5000;
+                break;
+            case VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU:
+                candidate.score = 3000;
+                break;
+            case VK_PHYSICAL_DEVICE_TYPE_CPU:
+                candidate.score = 1000;
+                break;
+            default:
+                candidate.score = 0;
+                break;
+        }
+        if (graphicsFamily == presentFamily) candidate.score += 500;
+        if (candidate.properties.vendorID == 0x10DE) candidate.score += 100; // NVIDIA tie-breaker
+        candidates.push_back(candidate);
+    }
+
+    if (candidates.empty()) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "No Vulkan GPU supports graphics, presentation to Minecraft's SDL3 surface, "
+                  "and VK_KHR_swapchain.");
+        return nullptr;
+    }
+
+    std::sort(candidates.begin(), candidates.end(),
+              [](const Candidate &left, const Candidate &right) {
+                  return left.score > right.score;
+              });
+
+    VkPhysicalDevice selectedPhysicalDevice = VK_NULL_HANDLE;
+    VkDevice selectedDevice = VK_NULL_HANDLE;
+    VkQueue graphicsQueue = VK_NULL_HANDLE;
+    VkQueue presentQueue = VK_NULL_HANDLE;
+    std::uint32_t selectedGraphicsFamily = invalidFamily;
+    std::uint32_t selectedPresentFamily = invalidFamily;
+    VkResult lastCreateResult = VK_ERROR_INITIALIZATION_FAILED;
+
+    const float queuePriority = 1.0F;
+    const char *enabledDeviceExtensions[] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
+
+    for (const Candidate &candidate : candidates) {
+        VkDeviceQueueCreateInfo queueInfos[2]{};
+        std::uint32_t queueInfoCount = 1;
+
+        queueInfos[0].sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+        queueInfos[0].queueFamilyIndex = candidate.graphicsFamily;
+        queueInfos[0].queueCount = 1;
+        queueInfos[0].pQueuePriorities = &queuePriority;
+
+        if (candidate.presentFamily != candidate.graphicsFamily) {
+            queueInfos[1].sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+            queueInfos[1].queueFamilyIndex = candidate.presentFamily;
+            queueInfos[1].queueCount = 1;
+            queueInfos[1].pQueuePriorities = &queuePriority;
+            queueInfoCount = 2;
+        }
+
+        VkPhysicalDeviceFeatures enabledFeatures{};
+        VkDeviceCreateInfo deviceInfo{};
+        deviceInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+        deviceInfo.queueCreateInfoCount = queueInfoCount;
+        deviceInfo.pQueueCreateInfos = queueInfos;
+        deviceInfo.enabledExtensionCount = 1;
+        deviceInfo.ppEnabledExtensionNames = enabledDeviceExtensions;
+        deviceInfo.pEnabledFeatures = &enabledFeatures;
+
+        VkDevice device = VK_NULL_HANDLE;
+        const VkResult createResult = createDevice(
+            candidate.physicalDevice, &deviceInfo, nullptr, &device);
+        lastCreateResult = createResult;
+        if (createResult != VK_SUCCESS || device == VK_NULL_HANDLE) continue;
+
+        auto getQueue = reinterpret_cast<PFN_vkGetDeviceQueue>(
+            getDeviceProcAddr(device, "vkGetDeviceQueue"));
+        auto destroyDevice = reinterpret_cast<PFN_vkDestroyDevice>(
+            getDeviceProcAddr(device, "vkDestroyDevice"));
+        if (!getQueue || !destroyDevice) {
+            if (destroyDevice) destroyDevice(device, nullptr);
+            throwJava(env, "java/lang/IllegalStateException",
+                      "The Vulkan device was created, but required device entry points were unavailable.");
+            return nullptr;
+        }
+
+        VkQueue candidateGraphicsQueue = VK_NULL_HANDLE;
+        VkQueue candidatePresentQueue = VK_NULL_HANDLE;
+        getQueue(device, candidate.graphicsFamily, 0, &candidateGraphicsQueue);
+        getQueue(device, candidate.presentFamily, 0, &candidatePresentQueue);
+
+        if (candidateGraphicsQueue == VK_NULL_HANDLE ||
+            candidatePresentQueue == VK_NULL_HANDLE) {
+            destroyDevice(device, nullptr);
+            lastCreateResult = VK_ERROR_INITIALIZATION_FAILED;
+            continue;
+        }
+
+        selectedPhysicalDevice = candidate.physicalDevice;
+        selectedDevice = device;
+        graphicsQueue = candidateGraphicsQueue;
+        presentQueue = candidatePresentQueue;
+        selectedGraphicsFamily = candidate.graphicsFamily;
+        selectedPresentFamily = candidate.presentFamily;
+        break;
+    }
+
+    if (selectedDevice == VK_NULL_HANDLE) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "vkCreateDevice failed for every compatible GPU (last VkResult " +
+                  std::to_string(lastCreateResult) + ").");
+        return nullptr;
+    }
+
+    jlong values[] = {
+        toJavaLong(selectedPhysicalDevice),
+        toJavaLong(selectedDevice),
+        toJavaLong(graphicsQueue),
+        toJavaLong(presentQueue),
+        static_cast<jlong>(selectedGraphicsFamily),
+        static_cast<jlong>(selectedPresentFamily)
+    };
+    jlongArray output = env->NewLongArray(6);
+    if (!output) {
+        auto destroyDevice = reinterpret_cast<PFN_vkDestroyDevice>(
+            getDeviceProcAddr(selectedDevice, "vkDestroyDevice"));
+        if (destroyDevice) destroyDevice(selectedDevice, nullptr);
+        return nullptr;
+    }
+    env->SetLongArrayRegion(output, 0, 6, values);
+    if (env->ExceptionCheck()) {
+        auto destroyDevice = reinterpret_cast<PFN_vkDestroyDevice>(
+            getDeviceProcAddr(selectedDevice, "vkDestroyDevice"));
+        if (destroyDevice) destroyDevice(selectedDevice, nullptr);
+        return nullptr;
+    }
+    return output;
+}
+
+JNIEXPORT jstring JNICALL
+Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeDescribePhysicalDevice(
+    JNIEnv *env, jclass, jlong rawInstance, jlong rawPhysicalDevice) {
+    if (!ensureApi(env)) return nullptr;
+    if (rawInstance == 0 || rawPhysicalDevice == 0) {
+        throwJava(env, "java/lang/IllegalArgumentException",
+                  "VkInstance and VkPhysicalDevice handles must be non-zero.");
+        return nullptr;
+    }
+
+    const VkInstance instance = fromJavaLong<VkInstance>(rawInstance);
+    const VkPhysicalDevice physicalDevice =
+        fromJavaLong<VkPhysicalDevice>(rawPhysicalDevice);
+    PFN_vkGetInstanceProcAddr getProcAddr = getVulkanProcAddr(env);
+    if (!getProcAddr) return nullptr;
+
+    const auto getProperties = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties>(
+        getProcAddr(instance, "vkGetPhysicalDeviceProperties"));
+    if (!getProperties) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "vkGetPhysicalDeviceProperties is unavailable.");
+        return nullptr;
+    }
+
+    VkPhysicalDeviceProperties properties{};
+    getProperties(physicalDevice, &properties);
+
+    const char *deviceType = "OTHER";
+    switch (properties.deviceType) {
+        case VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU: deviceType = "INTEGRATED_GPU"; break;
+        case VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU: deviceType = "DISCRETE_GPU"; break;
+        case VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU: deviceType = "VIRTUAL_GPU"; break;
+        case VK_PHYSICAL_DEVICE_TYPE_CPU: deviceType = "CPU"; break;
+        default: break;
+    }
+
+    std::ostringstream description;
+    description << properties.deviceName
+                << " | type=" << deviceType
+                << " | vendor=0x" << std::hex << properties.vendorID
+                << " | device=0x" << properties.deviceID
+                << " | driver=0x" << properties.driverVersion
+                << std::dec
+                << " | Vulkan=" << VK_VERSION_MAJOR(properties.apiVersion)
+                << "." << VK_VERSION_MINOR(properties.apiVersion)
+                << "." << VK_VERSION_PATCH(properties.apiVersion);
+    return env->NewStringUTF(description.str().c_str());
+}
+
+JNIEXPORT void JNICALL
+Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeDestroyVulkanDeviceProbe(
+    JNIEnv *env, jclass, jlong rawInstance, jlong rawDevice) {
+    if (!ensureApi(env)) return;
+    if (rawInstance == 0 || rawDevice == 0) {
+        if (rawInstance != 0 || rawDevice != 0) {
+            throwJava(env, "java/lang/IllegalArgumentException",
+                      "Both VkInstance and VkDevice handles are required for device cleanup.");
+        }
+        return;
+    }
+
+    const VkInstance instance = fromJavaLong<VkInstance>(rawInstance);
+    const VkDevice device = fromJavaLong<VkDevice>(rawDevice);
+    PFN_vkGetInstanceProcAddr getProcAddr = getVulkanProcAddr(env);
+    if (!getProcAddr) return;
+
+    const auto getDeviceProcAddr = reinterpret_cast<PFN_vkGetDeviceProcAddr>(
+        getProcAddr(instance, "vkGetDeviceProcAddr"));
+    if (!getDeviceProcAddr) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "vkGetDeviceProcAddr is unavailable during device cleanup.");
+        return;
+    }
+
+    const auto destroyDevice = reinterpret_cast<PFN_vkDestroyDevice>(
+        getDeviceProcAddr(device, "vkDestroyDevice"));
+    if (!destroyDevice) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "vkDestroyDevice is unavailable during device cleanup.");
+        return;
+    }
+    destroyDevice(device, nullptr);
 }
 
 } // extern "C"

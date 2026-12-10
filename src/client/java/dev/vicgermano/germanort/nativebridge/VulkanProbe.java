@@ -7,6 +7,7 @@ package dev.vicgermano.germanort.nativebridge;
 public final class VulkanProbe implements AutoCloseable {
     private final long instanceHandle;
     private final long surfaceHandle;
+    private VulkanDeviceProbe deviceProbe;
     private boolean closed;
 
     private VulkanProbe(long instanceHandle, long surfaceHandle) {
@@ -30,12 +31,46 @@ public final class VulkanProbe implements AutoCloseable {
         return surfaceHandle;
     }
 
+    public synchronized VulkanDeviceProbe createDeviceProbe() {
+        if (closed) {
+            throw new IllegalStateException("The Vulkan instance/surface probe is already closed.");
+        }
+        if (deviceProbe == null) {
+            deviceProbe = VulkanDeviceProbe.create(instanceHandle, surfaceHandle);
+        }
+        return deviceProbe;
+    }
+
     @Override
     public synchronized void close() {
         if (closed) {
             return;
         }
-        NativeRendererBridge.destroyVulkanProbe(instanceHandle, surfaceHandle);
         closed = true;
+
+        RuntimeException runtimeFailure = null;
+        LinkageError linkageFailure = null;
+
+        if (deviceProbe != null) {
+            try {
+                deviceProbe.close();
+            } catch (RuntimeException error) {
+                runtimeFailure = error;
+            } catch (LinkageError error) {
+                linkageFailure = error;
+            }
+            deviceProbe = null;
+        }
+
+        try {
+            NativeRendererBridge.destroyVulkanProbe(instanceHandle, surfaceHandle);
+        } catch (RuntimeException error) {
+            if (runtimeFailure == null) runtimeFailure = error;
+        } catch (LinkageError error) {
+            if (linkageFailure == null) linkageFailure = error;
+        }
+
+        if (runtimeFailure != null) throw runtimeFailure;
+        if (linkageFailure != null) throw linkageFailure;
     }
 }
