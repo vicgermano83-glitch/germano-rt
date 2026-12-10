@@ -5,7 +5,9 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.ObjectSelectionList;
 import net.minecraft.client.gui.screens.Screen;
@@ -62,18 +64,20 @@ public class ShaderPackScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
-        this.renderBackground(context, mouseX, mouseY, delta);
-        super.render(context, mouseX, mouseY, delta);
-        context.drawCenteredString(font, Component.translatable(TITLE), this.width / 2, 16, 0xFFFFFF);
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        this.extractBackground(context, mouseX, mouseY, delta);
+        super.extractRenderState(context, mouseX, mouseY, delta);
+        context.centeredText(font, Component.translatable(TITLE), this.width / 2, 16, 0xFFFFFF);
 
         Component hoveredTooltip = shaderPackList == null ? null : shaderPackList.getHoveredTooltip();
         if (hoveredTooltip != null) {
-            context.renderTooltip(this.font, hoveredTooltip, mouseX, mouseY);
+            context.tooltip(this.font,
+                List.of(ClientTooltipComponent.create(hoveredTooltip.getVisualOrderText())),
+                mouseX, mouseY, DefaultTooltipPositioner.INSTANCE, null, false);
         }
 
         if (entries.isEmpty()) {
-            context.drawCenteredString(font, Component.translatable(EMPTY), this.width / 2, LIST_TOP + 10, 0xB0B0B0);
+            context.centeredText(font, Component.translatable(EMPTY), this.width / 2, LIST_TOP + 10, 0xB0B0B0);
         }
     }
 
@@ -186,7 +190,7 @@ public class ShaderPackScreen extends Screen {
             }
 
             @Override
-            public void render(GuiGraphics context,
+            public void extractRenderState(GuiGraphicsExtractor context,
                                int index,
                                int y,
                                int x,
@@ -197,7 +201,7 @@ public class ShaderPackScreen extends Screen {
                                boolean hovered,
                                float tickDelta) {
                 int textColor = Pipeline.isShaderPackSelectable(this.choice) ? 0xFFFFFF : 0x9A9A9A;
-                context.drawCenteredString(
+                context.centeredText(
                     ShaderPackScreen.this.font,
                     ShaderPackScreen.this.buildLabel(this.choice),
                     ShaderPackListWidget.this.width / 2,

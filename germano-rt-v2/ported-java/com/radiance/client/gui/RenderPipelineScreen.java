@@ -7,7 +7,6 @@ import com.radiance.client.pipeline.Pipeline;
 import com.radiance.client.pipeline.Presets;
 import com.radiance.client.pipeline.config.AttributeConfig;
 import com.radiance.client.pipeline.config.ImageConfig;
-import com.radiance.mixin_related.extensions.vulkan_render_integration.IDrawContextExt;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -16,13 +15,13 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -282,9 +281,9 @@ public class RenderPipelineScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         if (isRebuilding()) {
-            this.renderBackground(context, mouseX, mouseY, delta);
+            this.extractBackground(context, mouseX, mouseY, delta);
             renderRebuildOverlay(context);
             if (rebuildQueued) {
                 rebuildQueued = false;
@@ -298,19 +297,19 @@ public class RenderPipelineScreen extends Screen {
         }
         syncResetAllButton();
 
-        this.renderBackground(context, mouseX, mouseY, delta);
+        this.extractBackground(context, mouseX, mouseY, delta);
 
-        context.pose().pushPose();
-        context.pose().scale(GLOBAL_SCALE, GLOBAL_SCALE, 1f);
+        context.pose().pushMatrix();
+        context.pose().scale(GLOBAL_SCALE, GLOBAL_SCALE);
 
         int scaledMouseX = (int) (mouseX / GLOBAL_SCALE);
         int scaledMouseY = (int) (mouseY / GLOBAL_SCALE);
 
         for (Renderable drawable : this.renderables) {
-            drawable.render(context, scaledMouseX, scaledMouseY, delta);
+            drawable.extractRenderState(context, scaledMouseX, scaledMouseY, delta);
         }
 
-        context.drawString(font,
+        context.text(font,
             Component.translatable(RENDER_PIPELINE_SCREEN_BACK_HINT), 10, HEADER_HEIGHT + 8, 0xFFEAEAEA);
 
         HoveredPresetAttribute hoveredPresetAttribute = null;
@@ -322,23 +321,19 @@ public class RenderPipelineScreen extends Screen {
             drawConnections(context);
 
             if (activeSelector != null) {
-                context.pose().pushPose();
-                context.pose().translate(0, 0, 200);
+                context.nextStratum();
                 activeSelector.render(context, scaledMouseX, scaledMouseY);
-                context.pose().popPose();
             }
         } else {
             hoveredPresetAttribute = renderPresetMode(context, scaledMouseX, scaledMouseY);
             if (activePresetSelector != null) {
-                context.pose().pushPose();
-                context.pose().translate(0, 0, 200);
+                context.nextStratum();
                 activePresetSelector.render(context, scaledMouseX, scaledMouseY);
-                context.pose().popPose();
                 hoveredPresetAttribute = null;
             }
         }
 
-        context.pose().popPose();
+        context.pose().popMatrix();
 
         if (hoveredPresetAttribute != null) {
             AttributeWidgetUtil.drawAttributeTooltip(context, font,
@@ -355,7 +350,7 @@ public class RenderPipelineScreen extends Screen {
         return (int) (this.height / GLOBAL_SCALE);
     }
 
-    private HoveredPresetAttribute renderPresetMode(GuiGraphics ctx, int mouseX, int mouseY) {
+    private HoveredPresetAttribute renderPresetMode(GuiGraphicsExtractor ctx, int mouseX, int mouseY) {
         int sw = scaledW();
         int x0 = 10;
         int y0 = presetListTopY();
@@ -401,7 +396,7 @@ public class RenderPipelineScreen extends Screen {
 
                 if (visible) {
                     Component label = block.module.translateText(row.cfg.name);
-                    ctx.drawString(font, label, x0 + 10, ry + 6, 0xFFD0D0D0);
+                    ctx.text(font, label, x0 + 10, ry + 6, 0xFFD0D0D0);
                     if (mouseX >= x0 + 10 && mouseX <= x0 + 10 + font.width(label)
                         && mouseY >= ry + 4 && mouseY <= ry + 18) {
                         hoveredAttribute = new HoveredPresetAttribute(block.module, row.cfg,
@@ -473,7 +468,7 @@ public class RenderPipelineScreen extends Screen {
             Math.round((y + PRESET_ROW_HEIGHT) * GLOBAL_SCALE));
     }
 
-    private void renderRebuildOverlay(GuiGraphics context) {
+    private void renderRebuildOverlay(GuiGraphicsExtractor context) {
         context.fill(0, 0, this.width, this.height, 0xE0000000);
 
         int popupWidth = 160;
@@ -487,7 +482,7 @@ public class RenderPipelineScreen extends Screen {
         context.fill(x0, y0, x0 + 1, y0 + popupHeight, 0xFFFFFFFF);
         context.fill(x0 + popupWidth - 1, y0, x0 + popupWidth, y0 + popupHeight, 0xFFFFFFFF);
 
-        context.drawCenteredString(font,
+        context.centeredText(font,
             Component.translatable(RENDER_PIPELINE_SCREEN_REBUILDING),
             this.width / 2, y0 + 9, 0xFFEAEAEA);
     }
@@ -570,34 +565,24 @@ public class RenderPipelineScreen extends Screen {
         return null;
     }
 
-    private void drawBezier(GuiGraphics ctx, int x1, int y1, int x2, int y2, int color) {
+    private void drawBezier(GuiGraphicsExtractor ctx, int x1, int y1, int x2, int y2, int color) {
         int segments = 32;
-        float prevX = x1;
-        float prevY = y1;
-        float thickness = 1.2f;
-
         float ctrlOffset = Math.abs(x2 - x1) * 0.5f;
-
-        for (int i = 1; i <= segments; i++) {
+        for (int i = 0; i <= segments; i++) {
             float t = i / (float) segments;
-            float invT = 1 - t;
+            float invT = 1.0f - t;
             float b0 = invT * invT * invT;
-            float b1 = 3 * invT * invT * t;
-            float b2 = 3 * invT * t * t;
+            float b1 = 3.0f * invT * invT * t;
+            float b2 = 3.0f * invT * t * t;
             float b3 = t * t * t;
-
-            float cx = b0 * x1 + b1 * (x1 + ctrlOffset) + b2 * (x2 - ctrlOffset) + b3 * x2;
-            float cy = b0 * y1 + b1 * y1 + b2 * y2 + b3 * y2;
-
-            ((IDrawContextExt) (Object) ctx).radiance$drawOrientedQuad(RenderType.gui(),
-                prevX, prevY, cx, cy, thickness, color);
-
-            prevX = cx;
-            prevY = cy;
+            int x = Math.round(b0 * x1 + b1 * (x1 + ctrlOffset)
+                + b2 * (x2 - ctrlOffset) + b3 * x2);
+            int y = Math.round(b0 * y1 + b1 * y1 + b2 * y2 + b3 * y2);
+            ctx.fill(x - 1, y - 1, x + 2, y + 2, color);
         }
     }
 
-    private void drawConnections(GuiGraphics context) {
+    private void drawConnections(GuiGraphicsExtractor context) {
         for (ModuleConnection link : moduleConnections) {
             PortPos p1 = getPortPosition(link.src, true);
             PortPos p2 = getPortPosition(link.dst, false);
@@ -607,7 +592,7 @@ public class RenderPipelineScreen extends Screen {
         }
     }
 
-    private void drawModuleNode(GuiGraphics context, ModuleNode moduleNode) {
+    private void drawModuleNode(GuiGraphicsExtractor context, ModuleNode moduleNode) {
         int x = (int) moduleNode.module.x;
         int y = (int) moduleNode.module.y + HEADER_HEIGHT;
         int w = moduleNode.width;
@@ -617,7 +602,7 @@ public class RenderPipelineScreen extends Screen {
 
         context.fill(x, y, x + w, y + moduleNode.headerH, 0xFF2B3240);
 
-        context.drawString(font, moduleNode.module.translateText(moduleNode.module.name), x + 6,
+        context.text(font, moduleNode.module.translateText(moduleNode.module.name), x + 6,
             y + 5, 0xFFEAEAEA);
 
         int btnSize = 12;
@@ -625,10 +610,10 @@ public class RenderPipelineScreen extends Screen {
         int btnY = y + (moduleNode.headerH - btnSize) / 2;
         int gearX = deleteX - btnSize - 2;
 
-        context.blit(RenderType::guiTextured, GEAR_TEX, gearX, btnY, 0, 0, btnSize,
+        context.blit(RenderPipelines.GUI_TEXTURED, GEAR_TEX, gearX, btnY, 0, 0, btnSize,
             btnSize, btnSize, btnSize);
 
-        context.drawString(font, "×", deleteX + 3, btnY + 2, 0xFFFF5A5A);
+        context.text(font, "×", deleteX + 3, btnY + 2, 0xFFFF5A5A);
 
         for (int i = 0; i < moduleNode.rows(); i++) {
             int ry = y + moduleNode.headerH + moduleNode.pad + i * moduleNode.rowH + 7;
@@ -642,7 +627,7 @@ public class RenderPipelineScreen extends Screen {
                 boolean isConnected = moduleConnections.stream().anyMatch(l -> l.dst == in);
                 drawPortDot(context, dotX, dotY, color, isConnected, false);
 
-                context.drawString(font, in.name, x + 18, ry + 2, 0xFFD0D0D0);
+                context.text(font, in.name, x + 18, ry + 2, 0xFFD0D0D0);
             }
 
             if (i < moduleNode.module.outputImageConfigs.size()) {
@@ -655,13 +640,13 @@ public class RenderPipelineScreen extends Screen {
                 drawPortDot(context, dotX, dotY, color, isConnected, out == localFinalOutput);
 
                 int nameWidth = font.width(out.name);
-                context.drawString(font, out.name, (dotX - 8) - nameWidth, ry + 2,
+                context.text(font, out.name, (dotX - 8) - nameWidth, ry + 2,
                     0xFFD0D0D0);
             }
         }
     }
 
-    private void drawPortDot(GuiGraphics ctx, int cx, int cy, int color, boolean filled,
+    private void drawPortDot(GuiGraphicsExtractor ctx, int cx, int cy, int color, boolean filled,
         boolean isFinal) {
         ctx.fill(cx - 4, cy - 4, cx + 5, cy + 5, isFinal ? 0xFF55FF55 : 0xFF000000);
         ctx.fill(cx - 3, cy - 3, cx + 4, cy + 4, 0xFF000000);
@@ -1036,7 +1021,7 @@ public class RenderPipelineScreen extends Screen {
             this.width = 120;
         }
 
-        public void render(GuiGraphics ctx, int mouseX, int mouseY) {
+        public void render(GuiGraphicsExtractor ctx, int mouseX, int mouseY) {
             int currentY = y;
             ctx.fill(x - 1, y - 1, x + width + 1, y + (options.size() * itemHeight) + 1,
                 0xFFFFFFFF);
@@ -1046,7 +1031,7 @@ public class RenderPipelineScreen extends Screen {
                     && mouseY <= currentY + itemHeight;
                 ctx.fill(x, currentY, x + width, currentY + itemHeight,
                     hovered ? 0xFF444444 : 0xFF222222);
-                ctx.drawString(font, Component.translatable(entry.name), x + 5,
+                ctx.text(font, Component.translatable(entry.name), x + 5,
                     currentY + 5, 0xFFE0E0E0);
                 currentY += itemHeight;
             }
@@ -1240,7 +1225,7 @@ public class RenderPipelineScreen extends Screen {
             this.width = 140;
         }
 
-        public void render(GuiGraphics ctx, int mouseX, int mouseY) {
+        public void render(GuiGraphicsExtractor ctx, int mouseX, int mouseY) {
             int currentY = y;
             ctx.fill(x - 1, y - 1, x + width + 1, y + (options.size() * itemHeight) + 1,
                 0xFFFFFFFF);
@@ -1250,7 +1235,7 @@ public class RenderPipelineScreen extends Screen {
                     && mouseY <= currentY + itemHeight;
                 ctx.fill(x, currentY, x + width, currentY + itemHeight,
                     hovered ? 0xFF444444 : 0xFF222222);
-                ctx.drawString(font, Component.translatable(entry.name()), x + 5,
+                ctx.text(font, Component.translatable(entry.name()), x + 5,
                     currentY + 5, 0xFFE0E0E0);
                 currentY += itemHeight;
             }

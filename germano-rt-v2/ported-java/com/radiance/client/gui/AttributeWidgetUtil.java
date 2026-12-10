@@ -12,14 +12,15 @@ import java.util.Locale;
 import java.util.Objects;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
@@ -79,7 +80,7 @@ final class AttributeWidgetUtil {
         return cfg.group.trim();
     }
 
-    static void drawGroupHeader(GuiGraphics context, Font textRenderer, Component title,
+    static void drawGroupHeader(GuiGraphicsExtractor context, Font textRenderer, Component title,
         int x, int y, int width, int height) {
         Component header = title.copy().withStyle(ChatFormatting.BOLD);
         int textWidth = Math.round(textRenderer.width(header) * GROUP_HEADER_SCALE);
@@ -99,12 +100,12 @@ final class AttributeWidgetUtil {
             context.fill(rightLineStart, lineY, rightLineEnd, lineY + 1, GROUP_HEADER_LINE_COLOR);
         }
 
-        context.pose().pushPose();
-        context.pose().scale(GROUP_HEADER_SCALE, GROUP_HEADER_SCALE, 1f);
-        context.drawString(textRenderer, header,
+        context.pose().pushMatrix();
+        context.pose().scale(GROUP_HEADER_SCALE, GROUP_HEADER_SCALE);
+        context.text(textRenderer, header,
             Math.round(textX / GROUP_HEADER_SCALE),
             Math.round(textY / GROUP_HEADER_SCALE), GROUP_HEADER_TEXT_COLOR);
-        context.pose().popPose();
+        context.pose().popMatrix();
     }
 
     static int clampScroll(int scrollY, int viewportHeight, int contentHeight) {
@@ -122,7 +123,7 @@ final class AttributeWidgetUtil {
         return viewportHeight > 0 && contentHeight > viewportHeight;
     }
 
-    static void drawVerticalScrollbar(GuiGraphics context, int screenWidth, int viewportTop,
+    static void drawVerticalScrollbar(GuiGraphicsExtractor context, int screenWidth, int viewportTop,
         int viewportHeight, int contentHeight, int scrollY, boolean dragging, int mouseX,
         int mouseY) {
         if (!needsVerticalScrollbar(viewportHeight, contentHeight)) {
@@ -221,18 +222,19 @@ final class AttributeWidgetUtil {
         return new TooltipFocus(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
     }
 
-    static void drawAttributeTooltip(GuiGraphics context, Font textRenderer, Module module,
+    static void drawAttributeTooltip(GuiGraphicsExtractor context, Font textRenderer, Module module,
         AttributeConfig cfg, TooltipFocus focus, int mouseX, int mouseY) {
         List<Component> lines = buildAttributeTooltip(module, cfg);
         if (!lines.isEmpty()) {
             List<FormattedCharSequence> orderedLines = wrapTooltipLines(textRenderer, lines,
                 tooltipMaxWidth(context));
-            context.renderTooltip(textRenderer, orderedLines, new AttributeTooltipPositioner(focus),
-                mouseX, mouseY);
+            context.tooltip(textRenderer,
+                orderedLines.stream().map(ClientTooltipComponent::create).toList(),
+                mouseX, mouseY, new AttributeTooltipPositioner(focus), null, false);
         }
     }
 
-    private static int tooltipMaxWidth(GuiGraphics context) {
+    private static int tooltipMaxWidth(GuiGraphicsExtractor context) {
         int screenWidth = Math.max(1, context.guiWidth());
         int availableWidth = Math.max(1, screenWidth - TOOLTIP_EDGE_MARGIN * 2);
         int ratioWidth = Math.max(1, Math.round(screenWidth * TOOLTIP_MAX_WIDTH_SCREEN_RATIO));
@@ -362,7 +364,7 @@ final class AttributeWidgetUtil {
         }
     }
 
-    static void drawBorder(GuiGraphics ctx, int x, int y, int w, int h, int color) {
+    static void drawBorder(GuiGraphicsExtractor ctx, int x, int y, int w, int h, int color) {
         ctx.fill(x, y, x + w, y + 1, color);
         ctx.fill(x, y + h - 1, x + w, y + h, color);
         ctx.fill(x, y, x + 1, y + h, color);
@@ -870,8 +872,8 @@ final class AttributeWidgetUtil {
         }
 
         @Override
-        protected void renderWidget(GuiGraphics context, int mouseX, int mouseY, float delta) {
-            super.renderWidget(context, mouseX, mouseY, delta);
+        protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+            super.extractWidgetRenderState(context, mouseX, mouseY, delta);
 
             int iconSize = Math.round(Math.min(getWidth(), getHeight()) * RESET_ICON_SIZE_RATIO);
             int iconX = getX() + (getWidth() - iconSize) / 2;
@@ -883,7 +885,7 @@ final class AttributeWidgetUtil {
                 ((color >> 8) & 0xFF) / 255f,
                 (color & 0xFF) / 255f,
                 ((color >> 24) & 0xFF) / 255f);
-            context.blit(RenderType::guiTextured, RESET_TEX, iconX, iconY, 0, 0,
+            context.blit(RenderPipelines.GUI_TEXTURED, RESET_TEX, iconX, iconY, 0, 0,
                 iconSize, iconSize, RESET_TEXTURE_SIZE, RESET_TEXTURE_SIZE, RESET_TEXTURE_SIZE,
                 RESET_TEXTURE_SIZE);
             RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
@@ -958,9 +960,9 @@ final class AttributeWidgetUtil {
         }
 
         @Override
-        protected void renderWidget(GuiGraphics context, int mouseX, int mouseY, float delta) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
             syncFromConfig();
-            super.renderWidget(context, mouseX, mouseY, delta);
+            super.extractWidgetRenderState(context, mouseX, mouseY, delta);
         }
 
         @Override
