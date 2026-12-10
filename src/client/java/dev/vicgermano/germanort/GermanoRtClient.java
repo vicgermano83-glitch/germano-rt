@@ -2,6 +2,7 @@ package dev.vicgermano.germanort;
 
 import dev.vicgermano.germanort.nativebridge.NativeRendererBridge;
 import dev.vicgermano.germanort.nativebridge.SdlWindowHandle;
+import dev.vicgermano.germanort.nativebridge.VulkanProbe;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
@@ -18,6 +19,7 @@ import java.util.List;
  */
 public final class GermanoRtClient implements ClientModInitializer {
     private static final Logger LOGGER = LoggerFactory.getLogger("Germano RTX");
+    private static VulkanProbe vulkanProbe;
 
     @Override
     public void onInitializeClient() {
@@ -31,8 +33,9 @@ public final class GermanoRtClient implements ClientModInitializer {
         }
 
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> inspectSdlWindow());
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> closeVulkanProbe());
 
-        LOGGER.info("Vanilla rendering remains active while the Vulkan frame backend is under development.");
+        LOGGER.info("Vanilla rendering remains active; the diagnostic Vulkan probe does not present frames.");
     }
 
     private static void inspectSdlWindow() {
@@ -65,11 +68,34 @@ public final class GermanoRtClient implements ClientModInitializer {
                     String.join(", ", extensions)
                 );
             }
+
+            VulkanProbe probe = VulkanProbe.create(windowHandle);
+            vulkanProbe = probe;
+            LOGGER.info(
+                "Germano RTX diagnostic Vulkan VkInstance=0x{} VkSurfaceKHR=0x{} created successfully. No VkDevice, swapchain, or frame was created.",
+                Long.toHexString(probe.instanceHandle()),
+                Long.toHexString(probe.surfaceHandle())
+            );
         } catch (RuntimeException | LinkageError error) {
             LOGGER.warn(
-                "Germano RTX could not inspect Minecraft's SDL3 window. Vanilla rendering is unchanged.",
+                "Germano RTX could not initialize the diagnostic Vulkan instance/surface. Vanilla rendering is unchanged.",
                 error
             );
+        }
+    }
+
+    private static void closeVulkanProbe() {
+        VulkanProbe probe = vulkanProbe;
+        vulkanProbe = null;
+        if (probe == null) {
+            return;
+        }
+
+        try {
+            probe.close();
+            LOGGER.info("Germano RTX diagnostic Vulkan surface and instance destroyed.");
+        } catch (RuntimeException | LinkageError error) {
+            LOGGER.warn("Germano RTX could not cleanly destroy its diagnostic Vulkan probe.", error);
         }
     }
 }
