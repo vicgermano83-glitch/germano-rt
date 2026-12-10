@@ -2,7 +2,7 @@
 
 Mod independente de renderização para **Minecraft Java 26.3 + Fabric**.
 
-> **Versão atual:** 0.2.0-beta.1.1 (Beta 1.1 — Stability Fix). O modo padrão carrega a ponte JNI do Germano RTX, mas não chama APIs SDL3/Vulkan extras durante a inicialização. O renderizador e a swapchain originais do Minecraft permanecem sob controle exclusivo do jogo.
+> **Versão atual:** 0.2.0-beta.1.2 (Beta 1.2 — Offscreen Resource Probe). O modo padrão carrega a ponte JNI do Germano RTX, mas não chama APIs SDL3/Vulkan extras durante a inicialização. O renderizador e a swapchain originais do Minecraft permanecem sob controle exclusivo do jogo.
 
 ## Alvo de desenvolvimento
 
@@ -36,14 +36,16 @@ O GitHub Actions compila a ponte nativa para Windows x86-64 (`germanort.dll`) e 
 
 - Alpha.5: carregamento JNI e probes de instância, superfície, GPU, dispositivo e filas Vulkan foram validados na máquina de desenvolvimento.
 - Beta 1: a swapchain de teste em janela auxiliar foi criada e enumerou três imagens no log enviado. A execução do jogo, porém, apresentou tela preta e foi encerrada à força.
-- Beta 1.1: os diagnósticos extras ficam desligados por padrão. O objetivo desta revisão é recuperar o comportamento estável de inicialização enquanto a causa da regressão é investigada.
+- Beta 1.1: os diagnósticos extras ficaram desligados por padrão para recuperar a inicialização estável.
+- Beta 1.2: o diagnóstico opt-in cria `VkImageView` para cada imagem da swapchain auxiliar oculta e destrói esses views antes da swapchain. Não adquire imagens, não submete comandos e não apresenta frames.
 
 ## Próximas etapas
 
 - [x] Preservar o carregamento da biblioteca nativa sem inicializar recursos gráficos extras por padrão.
 - [x] Tornar os diagnósticos Vulkan opt-in.
 - [ ] Reproduzir e isolar a regressão visual da Beta 1 com testes controlados.
-- [ ] Criar image views e recursos de sincronização em um alvo de teste isolado.
+- [x] Criar e destruir `VkImageView` para cada imagem da swapchain auxiliar, em diagnóstico opt-in.
+- [ ] Criar recursos de sincronização em um alvo de teste isolado.
 - [ ] Adquirir uma imagem e submeter um primeiro comando Vulkan de teste.
 - [ ] Apresentar um frame de teste fora do caminho de renderização normal do Minecraft.
 - [ ] Planejar integração com o loop de renderização do jogo somente após validação independente.
