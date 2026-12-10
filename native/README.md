@@ -11,7 +11,8 @@ Esta pasta contém a ponte JNI independente do Germano RTX, que usa a instância
 - Seleção de uma GPU com suporte a filas gráficas e apresentação na superfície.
 - Criação do `VkDevice`, obtenção das filas e habilitação de `VK_KHR_swapchain`.
 - Consulta das capacidades, formatos e modos de apresentação da superfície.
-- Criação da `VkSwapchainKHR` e enumeração dos handles `VkImage` retornados.
+- Criação de uma janela SDL3 auxiliar oculta, separada da janela do Minecraft.
+- Criação de superfície, dispositivo e `VkSwapchainKHR` próprios para a janela auxiliar; enumeração dos handles `VkImage` retornados.
 - Destruição dos recursos em ordem inversa de dependência.
 - Compilação automatizada para Windows x86-64 e Linux x86-64 e empacotamento no JAR.
 
@@ -22,13 +23,13 @@ Esta pasta contém a ponte JNI independente do Germano RTX, que usa a instância
 3. Cria uma instância Vulkan independente e uma superfície para a janela.
 4. Enumera GPUs e escolhe uma que suporte a superfície, gráficos e `VK_KHR_swapchain`.
 5. Cria o dispositivo lógico e obtém as filas de gráficos e apresentação.
-6. Consulta capacidades, formatos, dimensões e modos da superfície; cria uma swapchain com FIFO e uso `COLOR_ATTACHMENT`.
-7. Enumera os handles das imagens da swapchain e devolve os metadados ao Java.
-8. No encerramento, destrói swapchain, dispositivo, superfície e instância nessa ordem.
+6. Cria uma janela auxiliar SDL3 oculta com Vulkan, separada da janela nativa do Minecraft, e cria uma superfície própria.
+7. Seleciona a GPU e cria um dispositivo para a superfície auxiliar; consulta capacidades, formatos, dimensões e modos; cria uma swapchain FIFO com uso `COLOR_ATTACHMENT`.
+8. Enumera os handles das imagens e devolve os metadados ao Java. No encerramento, destrói swapchain, dispositivo, superfície e janela auxiliar em ordem inversa.
 
 ## Limite deliberado da Beta 1
 
-A swapchain é criada e suas imagens são enumeradas, mas nenhuma imagem é adquirida, nenhum buffer de comandos é submetido e nenhum frame é apresentado. Não há image views, semáforos ou fences nesta etapa. O renderizador vanilla continua ativo e a janela SDL3 continua pertencendo ao Minecraft.
+A swapchain de teste existe somente na janela SDL3 auxiliar oculta, nunca na janela nativa do Minecraft. Suas imagens são enumeradas, mas nenhuma imagem é adquirida, nenhum buffer de comandos é submetido e nenhum frame é apresentado. Não há image views, semáforos ou fences nesta etapa. O renderizador vanilla e a swapchain original do Minecraft continuam ativos.
 
 A ponte não chama `SDL_Quit`, não descarrega a biblioteca SDL3 e não altera o ciclo de vida da janela do jogo. Se o diagnóstico falhar, o mod registra o erro e deixa o renderizador vanilla em funcionamento.
 
