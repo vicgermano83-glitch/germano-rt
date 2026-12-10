@@ -20,11 +20,14 @@
 #  define SDL3_CALL
 #endif
 
-struct SDL_Window; // Opaque SDL3 window owned by Minecraft.
+struct SDL_Window; // Opaque SDL3 window; SDL owns its allocation.
 
 namespace {
+constexpr std::uint64_t SDL_WINDOW_HIDDEN_FLAG = 0x0000000000000008ULL;
 constexpr std::uint64_t SDL_WINDOW_VULKAN_FLAG = 0x0000000010000000ULL;
 
+using CreateWindow = SDL_Window * (SDL3_CALL *)(const char *, int, int, std::uint64_t);
+using DestroyWindow = void (SDL3_CALL *)(SDL_Window *);
 using GetWindowFlags = std::uint64_t (SDL3_CALL *)(SDL_Window *);
 using GetWindowSizeInPixels = bool (SDL3_CALL *)(SDL_Window *, int *, int *);
 using GetError = const char *(SDL3_CALL *)();
@@ -51,6 +54,8 @@ public:
         return true;
     }
 
+    CreateWindow createWindow = nullptr; // Optional helper-window support.
+    DestroyWindow destroyWindow = nullptr;
     GetWindowFlags getWindowFlags = nullptr;
     GetWindowSizeInPixels getWindowSizeInPixels = nullptr;
     GetError getError = nullptr;
@@ -86,6 +91,8 @@ private:
         if (!module_) return "Could not locate the SDL3 runtime already loaded by LWJGL.";
 #endif
 
+        createWindow = resolveOptional<CreateWindow>("SDL_CreateWindow");
+        destroyWindow = resolveOptional<DestroyWindow>("SDL_DestroyWindow");
         getWindowFlags = resolve<GetWindowFlags>("SDL_GetWindowFlags");
         getWindowSizeInPixels = resolve<GetWindowSizeInPixels>("SDL_GetWindowSizeInPixels");
         getError = resolve<GetError>("SDL_GetError");
@@ -115,6 +122,17 @@ private:
             return nullptr;
         }
         return reinterpret_cast<T>(address);
+    }
+
+
+    template <typename T>
+    T resolveOptional(const char *name) {
+#if defined(_WIN32)
+        auto address = GetProcAddress(module_, name);
+#else
+        auto address = dlsym(module_, name);
+#endif
+        return address ? reinterpret_cast<T>(address) : nullptr;
     }
 
     std::mutex mutex_;
@@ -329,6 +347,40 @@ Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeDestroyVul
     api().destroySurface(instance, surface, nullptr);
 }
 
+
+
+JNIEXPORT jlong JNICALL
+Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeCreateHiddenVulkanWindow(
+    JNIEnv *env, jclass) {
+    if (!ensureApi(env)) return 0;
+    if (!api().createWindow || !api().destroyWindow) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "SDL3 does not expose SDL_CreateWindow/SDL_DestroyWindow for the isolated Vulkan probe.");
+        return 0;
+    }
+
+    const std::uint64_t flags = SDL_WINDOW_HIDDEN_FLAG | SDL_WINDOW_VULKAN_FLAG;
+    SDL_Window *window = api().createWindow(
+        "Germano RTX Beta 1 isolated Vulkan probe", 16, 16, flags);
+    if (!window) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "SDL_CreateWindow for the hidden Vulkan probe failed: " + api().lastError());
+        return 0;
+    }
+    return toJavaLong(window);
+}
+
+JNIEXPORT void JNICALL
+Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeDestroyHiddenVulkanWindow(
+    JNIEnv *env, jclass, jlong rawWindow) {
+    if (!ensureApi(env) || rawWindow == 0) return;
+    if (!api().destroyWindow) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "SDL_DestroyWindow is unavailable while closing the isolated Vulkan probe.");
+        return;
+    }
+    api().destroyWindow(fromJavaLong<SDL_Window *>(rawWindow));
+}
 
 JNIEXPORT jlongArray JNICALL
 Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeCreateVulkanProbe(
