@@ -3,7 +3,7 @@
   "id": "germanort",
   "version": "${version}",
   "name": "Germano RTX",
-  "description": "Independent Minecraft 26.3 renderer with a renderer-neutral scene capture adapter.",
+  "description": "Independent Minecraft 26.3 renderer with camera, chunk-context and bounded Sodium mesh capture.",
   "authors": [
     "VicGermano"
   ],
@@ -12,6 +12,9 @@
     "sources": "https://github.com/vicgermano83-glitch/germano-rt"
   },
   "environment": "client",
+  "mixins": [
+    "germanort.mixins.json"
+  ],
   "entrypoints": {
     "client": [
       "dev.vicgermano.germanort.GermanoRtClient"
