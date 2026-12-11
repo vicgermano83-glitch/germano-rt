@@ -1313,6 +1313,10 @@ struct GpuUploadSession {
     VkImage colorImage = VK_NULL_HANDLE;
     VkDeviceMemory colorMemory = VK_NULL_HANDLE;
     VkImageView colorView = VK_NULL_HANDLE;
+    VkImage depthImage = VK_NULL_HANDLE;
+    VkDeviceMemory depthMemory = VK_NULL_HANDLE;
+    VkImageView depthView = VK_NULL_HANDLE;
+    VkFormat depthFormat = VK_FORMAT_UNDEFINED;
     VkRenderPass renderPass = VK_NULL_HANDLE;
     VkFramebuffer framebuffer = VK_NULL_HANDLE;
     VkPipelineLayout pipelineLayout = VK_NULL_HANDLE;
@@ -1329,6 +1333,7 @@ struct GpuUploadSession {
     PFN_vkGetPhysicalDeviceProperties getPhysicalDeviceProperties = nullptr;
     PFN_vkGetPhysicalDeviceQueueFamilyProperties getQueueFamilyProperties = nullptr;
     PFN_vkGetPhysicalDeviceMemoryProperties getPhysicalDeviceMemoryProperties = nullptr;
+    PFN_vkGetPhysicalDeviceFormatProperties getPhysicalDeviceFormatProperties = nullptr;
     PFN_vkCreateDevice createDevice = nullptr;
     PFN_vkGetDeviceProcAddr getDeviceProcAddr = nullptr;
 
@@ -1735,6 +1740,19 @@ void destroyOffscreenResources(GpuUploadSession *session) {
         session->freeMemory(session->device, session->colorMemory, nullptr);
     }
     session->colorMemory = VK_NULL_HANDLE;
+    if (session->depthView != VK_NULL_HANDLE && session->destroyImageView) {
+        session->destroyImageView(session->device, session->depthView, nullptr);
+    }
+    session->depthView = VK_NULL_HANDLE;
+    if (session->depthImage != VK_NULL_HANDLE && session->destroyImage) {
+        session->destroyImage(session->device, session->depthImage, nullptr);
+    }
+    session->depthImage = VK_NULL_HANDLE;
+    if (session->depthMemory != VK_NULL_HANDLE && session->freeMemory) {
+        session->freeMemory(session->device, session->depthMemory, nullptr);
+    }
+    session->depthMemory = VK_NULL_HANDLE;
+    session->depthFormat = VK_FORMAT_UNDEFINED;
     if (session->readbackBuffer != VK_NULL_HANDLE && session->destroyBuffer) {
         session->destroyBuffer(session->device, session->readbackBuffer, nullptr);
     }
@@ -1780,6 +1798,25 @@ bool initializeOffscreenGraphicsPipeline(
 
     session->renderWidth = width;
     session->renderHeight = height;
+
+    const VkFormat depthCandidates[] = {
+        VK_FORMAT_D32_SFLOAT,
+        VK_FORMAT_D24_UNORM_S8_UINT,
+        VK_FORMAT_D16_UNORM
+    };
+    for (VkFormat candidate : depthCandidates) {
+        VkFormatProperties formatProperties{};
+        session->getPhysicalDeviceFormatProperties(
+            session->physicalDevice, candidate, &formatProperties);
+        if ((formatProperties.optimalTilingFeatures
+                & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT) != 0) {
+            session->depthFormat = candidate;
+            break;
+        }
+    }
+    if (session->depthFormat == VK_FORMAT_UNDEFINED) {
+        return fail("The selected Vulkan GPU exposes no supported optimal-tiling depth attachment format.");
+    }
 
     VkImageCreateInfo imageInfo{};
     imageInfo.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
@@ -1837,7 +1874,66 @@ bool initializeOffscreenGraphicsPipeline(
         return fail("vkCreateImageView for the offscreen color target failed with VkResult " + std::to_string(result) + ".");
     }
 
-    VkAttachmentDescription colorAttachment{};
+    VkImageCreateInfo depthImageInfo{};
+    depthImageInfo.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+    depthImageInfo.imageType = VK_IMAGE_TYPE_2D;
+    depthImageInfo.format = session->depthFormat;
+    depthImageInfo.extent = {width, height, 1};
+    depthImageInfo.mipLevels = 1;
+    depthImageInfo.arrayLayers = 1;
+    depthImageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
+    depthImageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
+    depthImageInfo.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+    depthImageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    depthImageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    result = session->createImage(
+        session->device, &depthImageInfo, nullptr, &session->depthImage);
+    if (result != VK_SUCCESS || session->depthImage == VK_NULL_HANDLE) {
+        return fail("vkCreateImage for the offscreen depth target failed with VkResult " + std::to_string(result) + ".");
+    }
+
+    VkMemoryRequirements depthRequirements{};
+    session->getImageMemoryRequirements(session->device, session->depthImage, &depthRequirements);
+    std::uint32_t depthMemoryType = 0;
+    VkMemoryPropertyFlags depthMemoryFlags = 0;
+    if (!findGpuMemoryType(session, depthRequirements.memoryTypeBits,
+            VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+            depthMemoryType, depthMemoryFlags)) {
+        return fail("No device-local Vulkan memory type is available for the offscreen depth target.");
+    }
+    VkMemoryAllocateInfo depthAllocation{};
+    depthAllocation.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+    depthAllocation.allocationSize = depthRequirements.size;
+    depthAllocation.memoryTypeIndex = depthMemoryType;
+    result = session->allocateMemory(
+        session->device, &depthAllocation, nullptr, &session->depthMemory);
+    if (result != VK_SUCCESS || session->depthMemory == VK_NULL_HANDLE) {
+        return fail("vkAllocateMemory for the offscreen depth target failed with VkResult " + std::to_string(result) + ".");
+    }
+    result = session->bindImageMemory(
+        session->device, session->depthImage, session->depthMemory, 0);
+    if (result != VK_SUCCESS) {
+        return fail("vkBindImageMemory for the offscreen depth target failed with VkResult " + std::to_string(result) + ".");
+    }
+
+    VkImageViewCreateInfo depthViewInfo{};
+    depthViewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+    depthViewInfo.image = session->depthImage;
+    depthViewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+    depthViewInfo.format = session->depthFormat;
+    depthViewInfo.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+    depthViewInfo.subresourceRange.baseMipLevel = 0;
+    depthViewInfo.subresourceRange.levelCount = 1;
+    depthViewInfo.subresourceRange.baseArrayLayer = 0;
+    depthViewInfo.subresourceRange.layerCount = 1;
+    result = session->createImageView(
+        session->device, &depthViewInfo, nullptr, &session->depthView);
+    if (result != VK_SUCCESS || session->depthView == VK_NULL_HANDLE) {
+        return fail("vkCreateImageView for the offscreen depth target failed with VkResult " + std::to_string(result) + ".");
+    }
+
+    VkAttachmentDescription attachments[2]{};
+    VkAttachmentDescription &colorAttachment = attachments[0];
     colorAttachment.format = VK_FORMAT_R8G8B8A8_UNORM;
     colorAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
     colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
@@ -1847,32 +1943,50 @@ bool initializeOffscreenGraphicsPipeline(
     colorAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
     colorAttachment.finalLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
 
+    VkAttachmentDescription &depthAttachment = attachments[1];
+    depthAttachment.format = session->depthFormat;
+    depthAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
+    depthAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    depthAttachment.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    depthAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    depthAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    depthAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    depthAttachment.finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+
     VkAttachmentReference colorReference{};
     colorReference.attachment = 0;
     colorReference.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    VkAttachmentReference depthReference{};
+    depthReference.attachment = 1;
+    depthReference.layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
 
     VkSubpassDescription subpass{};
     subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
     subpass.colorAttachmentCount = 1;
     subpass.pColorAttachments = &colorReference;
+    subpass.pDepthStencilAttachment = &depthReference;
 
     VkSubpassDependency dependencies[2]{};
     dependencies[0].srcSubpass = VK_SUBPASS_EXTERNAL;
     dependencies[0].dstSubpass = 0;
     dependencies[0].srcStageMask = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
-    dependencies[0].dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-    dependencies[0].dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    dependencies[0].dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT
+        | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
+    dependencies[0].dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT
+        | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
     dependencies[1].srcSubpass = 0;
     dependencies[1].dstSubpass = VK_SUBPASS_EXTERNAL;
-    dependencies[1].srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+    dependencies[1].srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT
+        | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
     dependencies[1].dstStageMask = VK_PIPELINE_STAGE_TRANSFER_BIT;
-    dependencies[1].srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    dependencies[1].srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT
+        | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
     dependencies[1].dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
 
     VkRenderPassCreateInfo renderPassInfo{};
     renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
-    renderPassInfo.attachmentCount = 1;
-    renderPassInfo.pAttachments = &colorAttachment;
+    renderPassInfo.attachmentCount = 2;
+    renderPassInfo.pAttachments = attachments;
     renderPassInfo.subpassCount = 1;
     renderPassInfo.pSubpasses = &subpass;
     renderPassInfo.dependencyCount = 2;
@@ -1882,11 +1996,12 @@ bool initializeOffscreenGraphicsPipeline(
         return fail("vkCreateRenderPass for the offscreen pipeline failed with VkResult " + std::to_string(result) + ".");
     }
 
+    VkImageView framebufferAttachments[] = {session->colorView, session->depthView};
     VkFramebufferCreateInfo framebufferInfo{};
     framebufferInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
     framebufferInfo.renderPass = session->renderPass;
-    framebufferInfo.attachmentCount = 1;
-    framebufferInfo.pAttachments = &session->colorView;
+    framebufferInfo.attachmentCount = 2;
+    framebufferInfo.pAttachments = framebufferAttachments;
     framebufferInfo.width = width;
     framebufferInfo.height = height;
     framebufferInfo.layers = 1;
@@ -1979,6 +2094,14 @@ bool initializeOffscreenGraphicsPipeline(
     multisample.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
     multisample.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
 
+    VkPipelineDepthStencilStateCreateInfo depthStencil{};
+    depthStencil.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
+    depthStencil.depthTestEnable = VK_TRUE;
+    depthStencil.depthWriteEnable = VK_TRUE;
+    depthStencil.depthCompareOp = VK_COMPARE_OP_LESS;
+    depthStencil.depthBoundsTestEnable = VK_FALSE;
+    depthStencil.stencilTestEnable = VK_FALSE;
+
     VkPipelineColorBlendAttachmentState blendAttachment{};
     blendAttachment.blendEnable = VK_FALSE;
     blendAttachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT
@@ -1997,6 +2120,7 @@ bool initializeOffscreenGraphicsPipeline(
     pipelineInfo.pViewportState = &viewportState;
     pipelineInfo.pRasterizationState = &rasterization;
     pipelineInfo.pMultisampleState = &multisample;
+    pipelineInfo.pDepthStencilState = &depthStencil;
     pipelineInfo.pColorBlendState = &blendState;
     pipelineInfo.layout = session->pipelineLayout;
     pipelineInfo.renderPass = session->renderPass;
@@ -2099,14 +2223,16 @@ Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeCreateGpuU
         getProcAddr(session->instance, "vkGetPhysicalDeviceQueueFamilyProperties"));
     session->getPhysicalDeviceMemoryProperties = reinterpret_cast<PFN_vkGetPhysicalDeviceMemoryProperties>(
         getProcAddr(session->instance, "vkGetPhysicalDeviceMemoryProperties"));
+    session->getPhysicalDeviceFormatProperties = reinterpret_cast<PFN_vkGetPhysicalDeviceFormatProperties>(
+        getProcAddr(session->instance, "vkGetPhysicalDeviceFormatProperties"));
     session->createDevice = reinterpret_cast<PFN_vkCreateDevice>(
         getProcAddr(session->instance, "vkCreateDevice"));
     session->getDeviceProcAddr = reinterpret_cast<PFN_vkGetDeviceProcAddr>(
         getProcAddr(session->instance, "vkGetDeviceProcAddr"));
     if (!session->destroyInstance || !session->enumeratePhysicalDevices
         || !session->getPhysicalDeviceProperties || !session->getQueueFamilyProperties
-        || !session->getPhysicalDeviceMemoryProperties || !session->createDevice
-        || !session->getDeviceProcAddr) {
+        || !session->getPhysicalDeviceMemoryProperties || !session->getPhysicalDeviceFormatProperties
+        || !session->createDevice || !session->getDeviceProcAddr) {
         return fail("Vulkan loader did not expose all headless device-selection functions.");
     }
 
@@ -2391,15 +2517,16 @@ Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeRenderOffs
         return nullptr;
     }
 
-    VkClearValue clear{};
-    clear.color = {{0.015f, 0.025f, 0.05f, 1.0f}};
+    VkClearValue clearValues[2]{};
+    clearValues[0].color = {{0.015f, 0.025f, 0.05f, 1.0f}};
+    clearValues[1].depthStencil = {1.0f, 0};
     VkRenderPassBeginInfo renderBegin{};
     renderBegin.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
     renderBegin.renderPass = session->renderPass;
     renderBegin.framebuffer = session->framebuffer;
     renderBegin.renderArea = {{0, 0}, {session->renderWidth, session->renderHeight}};
-    renderBegin.clearValueCount = 1;
-    renderBegin.pClearValues = &clear;
+    renderBegin.clearValueCount = 2;
+    renderBegin.pClearValues = clearValues;
     session->cmdBeginRenderPass(commandBuffer, &renderBegin, VK_SUBPASS_CONTENTS_INLINE);
     session->cmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, session->graphicsPipeline);
     const VkDeviceSize vertexOffset = 0;
