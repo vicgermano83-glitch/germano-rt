@@ -7,13 +7,14 @@ import dev.vicgermano.germanort.core.scene.SceneSnapshotBuilder;
 import dev.vicgermano.germanort.core.scene.Vec3;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import org.slf4j.Logger;
 
 import java.util.List;
 import java.util.Objects;
 
-/** Captures camera, chunk lifecycle and a bounded set of renderer-neutral Sodium geometry. */
+/** Captures the active Minecraft render camera, chunk lifecycle and bounded Sodium geometry. */
 public final class MinecraftCaptureAdapter {
     private static final int CAPTURE_INTERVAL_TICKS = 5;
     private static final int LOG_INTERVAL_FRAMES = 20;
@@ -44,7 +45,7 @@ public final class MinecraftCaptureAdapter {
             worldRevision++;
         });
         ClientTickEvents.END_CLIENT_TICK.register(this::onEndClientTick);
-        logger.info("Germano RTX Minecraft capture adapter registered (tick + chunk lifecycle + geometry hooks).");
+        logger.info("Germano RTX Minecraft capture adapter registered (active render camera + chunk lifecycle + geometry hooks).");
     }
 
     private void onEndClientTick(Minecraft client) {
@@ -56,12 +57,15 @@ public final class MinecraftCaptureAdapter {
         ticksUntilCapture = 0;
 
         try {
-            net.minecraft.world.phys.Vec3 eye = client.player.getEyePosition();
-            net.minecraft.world.phys.Vec3 look = client.player.getLookAngle();
+            Camera renderCamera = client.gameRenderer.getMainCamera();
+            if (renderCamera == null || !renderCamera.isInitialized()) return;
+
+            net.minecraft.world.phys.Vec3 eye = renderCamera.getPosition();
+            var look = renderCamera.getLookVector();
+            var cameraUp = renderCamera.getUpVector();
             Vec3 position = new Vec3((float) eye.x, (float) eye.y, (float) eye.z);
-            Vec3 forward = new Vec3((float) look.x, (float) look.y, (float) look.z);
-            Vec3 up = Math.abs(forward.y()) > 0.999f
-                ? new Vec3(0.0f, 0.0f, 1.0f) : new Vec3(0.0f, 1.0f, 0.0f);
+            Vec3 forward = new Vec3(look.x(), look.y(), look.z());
+            Vec3 up = new Vec3(cameraUp.x(), cameraUp.y(), cameraUp.z());
             CameraSnapshot camera = new CameraSnapshot(position, forward, up, 70.0f, 0.05f, 256.0f);
 
             SceneSnapshotBuilder builder = new SceneSnapshotBuilder(++frameId, worldRevision, camera);
@@ -76,10 +80,13 @@ public final class MinecraftCaptureAdapter {
                 long triangles = snapshot.geometryMeshes().stream().mapToLong(GeometryMeshSnapshot::triangleCount).sum();
                 logger.info(
                     "Germano RTX scene snapshot published: frame={} worldRevision={} loadedChunks={} "
-                        + "cameraEye=({},{},{}) look=({},{},{}) rendererNeutralMeshes={} geometryVertices={} "
-                        + "geometryTriangles={} retainedSections={} retainedRawBytes={} cpuGeometryBytes={}.",
+                        + "cameraEye=({},{},{}) look=({},{},{}) cameraUp=({},{},{}) thirdPerson={} "
+                        + "rendererNeutralMeshes={} geometryVertices={} geometryTriangles={} "
+                        + "retainedSections={} retainedRawBytes={} cpuGeometryBytes={}.",
                     snapshot.frameId(), snapshot.worldRevision(), loadedChunkCount,
-                    position.x(), position.y(), position.z(), forward.x(), forward.y(), forward.z(),
+                    position.x(), position.y(), position.z(),
+                    forward.x(), forward.y(), forward.z(),
+                    up.x(), up.y(), up.z(), renderCamera.isDetached(),
                     snapshot.meshes().size() + snapshot.geometryMeshes().size(),
                     vertices, triangles, stats.sections(), stats.rawBytes(), stats.cpuBytes());
             }
