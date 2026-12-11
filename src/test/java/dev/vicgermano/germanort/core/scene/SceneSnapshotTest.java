@@ -7,7 +7,6 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SceneSnapshotTest {
     private static final CameraSnapshot CAMERA = new CameraSnapshot(
@@ -61,6 +60,26 @@ class SceneSnapshotTest {
                 0.0f
             ))
         );
+    }
+
+
+    @Test
+    void builderPublishesAnImmutableSingleUseSnapshot() {
+        SceneSnapshotBuilder builder = new SceneSnapshotBuilder(22L, 4L, CAMERA);
+        SceneSnapshot scene = builder
+            .addMaterial(material("stone"))
+            .addMesh(triangle("section", "stone"))
+            .build();
+
+        assertEquals(22L, scene.frameId());
+        assertEquals(4L, scene.worldRevision());
+        assertThrows(IllegalStateException.class, builder::build);
+        assertThrows(IllegalStateException.class, () -> builder.addLight(
+            new LightSnapshot(
+                "sun", LightSnapshot.Type.DIRECTIONAL, Vec3.ZERO,
+                new Vec3(0, -1, 0), new Vec3(1, 1, 1), 1.0f, 0.0f
+            )
+        ));
     }
 
     @Test
