@@ -73,3 +73,30 @@ A Beta 1 comprovou que a ponte consegue criar uma instância/superfície de diag
 Por isso, o caminho normal da Beta 1.1 carrega a biblioteca JNI, mas não interage com SDL3/Vulkan e não cria recursos gráficos adicionais. O diagnóstico experimental anterior só roda quando a propriedade JVM `-Dgermanort.enableVulkanDiagnostics=true` é definida explicitamente.
 
 O renderer e a swapchain do Minecraft permanecem sob controle exclusivo do jogo até que a regressão seja isolada e exista um primeiro frame de teste validado. A construção do JAR não substitui o teste visual no computador do usuário.
+
+
+## Beta 1.6 — fronteira de dados da cena
+
+A camada neutra de dados agora vive em `src/main/java/dev/vicgermano/germanort/core/scene/`. Ela define vetores, câmera, materiais, malhas, luzes e snapshots imutáveis. O núcleo não recebe `SDL_Window*`, handles Vulkan, classes Minecraft ou objetos Fabric.
+
+A captura futura deve seguir este fluxo:
+
+```text
+Minecraft 26.3 / Fabric
+        |
+        v
+Adaptador de captura (cliente)
+        |
+        v
+SceneSnapshot (dados Java imutáveis)
+        |
+        v
+Núcleo do Germano RTX
+        |
+        v
+Host SDL3/Vulkan (etapa futura)
+```
+
+Na Beta 1.6, somente o contrato de dados e seus testes estão implementados. O adaptador, o núcleo de renderização e a apresentação Vulkan ainda não estão conectados. Não registrar mixins de framebuffer nem criar recursos Vulkan adicionais até que cada fronteira tenha testes e ownership explícitos.
+
+Documento complementar: [Scene Capture Foundation](SCENE_CAPTURE_FOUNDATION.md).
