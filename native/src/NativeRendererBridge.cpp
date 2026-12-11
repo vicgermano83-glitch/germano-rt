@@ -2637,6 +2637,64 @@ Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeRenderOffs
     return env->ExceptionCheck() ? nullptr : output;
 }
 
+JNIEXPORT jbyteArray JNICALL
+Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeReadOffscreenPixels(
+    JNIEnv *env, jclass, jlong rawSession) {
+    if (rawSession == 0) {
+        throwJava(env, "java/lang/IllegalArgumentException", "A valid Vulkan session is required for pixel readback.");
+        return nullptr;
+    }
+    auto *session = fromJavaLong<GpuUploadSession *>(rawSession);
+    if (!session || session->device == VK_NULL_HANDLE
+        || session->readbackBuffer == VK_NULL_HANDLE
+        || session->readbackMemory == VK_NULL_HANDLE
+        || session->renderWidth == 0 || session->renderHeight == 0) {
+        throwJava(env, "java/lang/IllegalStateException", "The offscreen color readback target is not ready.");
+        return nullptr;
+    }
+
+    const VkDeviceSize byteCount =
+        static_cast<VkDeviceSize>(session->renderWidth) * session->renderHeight * 4;
+    if (byteCount == 0 || byteCount > session->readbackAllocationSize
+        || byteCount > static_cast<VkDeviceSize>(std::numeric_limits<jsize>::max())) {
+        throwJava(env, "java/lang/IllegalStateException", "The offscreen pixel readback size is invalid.");
+        return nullptr;
+    }
+
+    void *mapped = nullptr;
+    VkResult result = session->mapMemory(
+        session->device, session->readbackMemory, 0, VK_WHOLE_SIZE, 0, &mapped);
+    if (result != VK_SUCCESS || mapped == nullptr) {
+        throwJava(env, "java/lang/IllegalStateException",
+            "vkMapMemory for the offscreen preview failed with VkResult " + std::to_string(result) + ".");
+        return nullptr;
+    }
+
+    if ((session->readbackMemoryFlags & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT) == 0) {
+        VkMappedMemoryRange invalidate{};
+        invalidate.sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE;
+        invalidate.memory = session->readbackMemory;
+        invalidate.offset = 0;
+        invalidate.size = VK_WHOLE_SIZE;
+        result = session->invalidateMappedMemoryRanges(session->device, 1, &invalidate);
+        if (result != VK_SUCCESS) {
+            session->unmapMemory(session->device, session->readbackMemory);
+            throwJava(env, "java/lang/IllegalStateException",
+                "vkInvalidateMappedMemoryRanges for the offscreen preview failed with VkResult "
+                    + std::to_string(result) + ".");
+            return nullptr;
+        }
+    }
+
+    jbyteArray output = env->NewByteArray(static_cast<jsize>(byteCount));
+    if (output) {
+        env->SetByteArrayRegion(
+            output, 0, static_cast<jsize>(byteCount), static_cast<const jbyte *>(mapped));
+    }
+    session->unmapMemory(session->device, session->readbackMemory);
+    return env->ExceptionCheck() ? nullptr : output;
+}
+
 JNIEXPORT void JNICALL
 Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeDestroyGpuUploadSession(
     JNIEnv *, jclass, jlong rawSession) {
