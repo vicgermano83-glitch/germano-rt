@@ -1,60 +1,52 @@
 # Germano RTX
 
-Mod independente de captura e renderização para **Minecraft Java 26.3 + Fabric**.
+Mod independente de captura e renderização Vulkan para **Minecraft Java 26.3 + Fabric**.
 
-> **Versão em desenvolvimento:** 0.2.0-beta.1.9 — Renderer-Neutral Geometry.
+> **Versão em desenvolvimento:** 0.2.0-beta.1.12 — Depth Buffer + Visual Preview.
 
-## Beta 1.9 — Renderer-Neutral Geometry
+## Beta 1.12 — profundidade e prévia visual da GPU
 
-A Beta 1.9 avança a captura de uma única malha de diagnóstico para uma coleção limitada de geometrias de seções:
+A Beta 1.12 transforma o teste de rasterização da Beta 1.11 em uma cena offscreen com profundidade real:
 
-- Copia múltiplas seções concluídas pelo Sodium antes que seus buffers temporários possam ser liberados ou reutilizados.
-- Decodifica o formato compacto de 20 bytes por vértice do Sodium 0.9.2 para posição, cor RGBA, UV, iluminação, flags de material e índice da seção.
-- Converte cada quadrilátero em dois triângulos e calcula uma normal por face.
-- Publica as malhas em snapshots imutáveis e independentes de Sodium/Minecraft.
-- Remove as malhas em cache quando o chunk correspondente descarrega.
-- Limita a captura a 64 seções, 1 MiB por seção, 12 MiB de dados de origem e 48 MiB aproximados de geometria CPU.
+- Mantém a captura de geometria do Sodium e os buffers de vértices/índices próprios do Germano RTX.
+- Cria uma imagem de profundidade Vulkan separada da imagem RGBA8.
+- Seleciona automaticamente um formato de profundidade suportado pelo dispositivo (D32, D24/S8 ou D16).
+- Ativa depth test (`LESS`) e depth write, de modo que superfícies próximas escondam as superfícies atrás delas.
+- Passa as normais da geometria ao fragment shader e aplica iluminação direcional difusa com uma contribuição ambiente básica.
+- Lê os pixels RGBA8 do alvo Vulkan e salva uma prévia PNG em `germanort/debug/offscreen-beta-1.12.png` dentro da pasta do jogo. A prévia é atualizada periodicamente, não a cada frame.
 
-A cópia e a decodificação acontecem na CPU. Os buffers temporários do Sodium não são retidos. Esta versão ainda não envia geometria para a GPU, não cria BLAS/TLAS, não executa ray tracing e não altera o renderer, framebuffer, janela, swapchain ou apresentação do Minecraft.
+A janela, o framebuffer, a swapchain e o renderizador normal do Minecraft continuam intocados. A cena continua sendo desenhada em um alvo independente de 256×144, com renderização limitada por intervalo para reduzir o custo no modpack.
 
-## Formato de vértice suportado
+## O que já existe
 
-O decodificador corresponde ao CompactChunkVertex de Sodium 0.9.2 para Minecraft 26.3: 20 bytes com posição compactada, cor, UV e dados de luz/material/seção. A implementação de referência está na tag mc26.3-0.9.2 do repositório oficial do Sodium.
+- **Captura:** cópia das geometrias finalizadas do Sodium para memória própria, decodificação dos vértices e conversão dos quads em triângulos.
+- **Cena neutra:** snapshots de malhas, câmera e metadados sem depender dos buffers temporários do Sodium.
+- **Upload GPU:** buffers Vulkan próprios para vértices e índices, com staging e sincronização de cópia.
+- **Rasterização offscreen:** pipeline Vulkan, shaders SPIR-V, matriz de câmera, color target, readback e agora depth testing.
+- **Diagnóstico visual:** PNG gerado a partir dos bytes reais lidos do alvo Vulkan.
 
-- Fonte: https://github.com/CaffeineMC/sodium/tree/mc26.3-0.9.2
-- Decoder puro Java: **PackedChunkVertexDecoder**
-- Geometria neutra e imutável: **GeometryMeshSnapshot**
+## Limitações honestas desta versão
 
-Se o Sodium alterar o stride ou o layout, o pass incompatível é ignorado em vez de interpretado como se fosse o formato conhecido.
+**A Beta 1.12 ainda não é ray tracing.** Ela usa rasterização Vulkan tradicional, depth testing e iluminação difusa simples. O PNG é uma prévia técnica da cena capturada, não uma substituição do que aparece na janela do Minecraft.
 
-## Limites de segurança e memória
+Ainda faltam captura/aplicação das texturas do atlas do Minecraft, materiais PBR completos, sombras, reflexos, iluminação global, denoising e a integração da imagem final com a apresentação do jogo. A estrutura BLAS/TLAS e os shaders de ray tracing ainda não foram ativados.
 
-A integração com Sodium é opcional e usa um Mixin @Pseudo e reflexão; Sodium não é dependência obrigatória. A captura é CPU-only, não guarda referências a NativeBuffer do Sodium e usa limites explícitos de tamanho. Tarefas simultâneas de meshing que chegam enquanto uma cópia está em andamento são ignoradas para evitar filas e pressão imprevisível.
+## Próxima trilha técnica
 
-O modo gráfico padrão permanece seguro: nenhuma janela SDL3 extra, instância/superfície/dispositivo Vulkan, swapchain ou image view é criada. O Minecraft continua controlando integralmente a renderização.
+1. Validar a profundidade e a imagem PNG no mundo real, incluindo chunks que carregam e descarregam.
+2. Capturar o atlas de texturas e associar UV/material à cena com transparência e cutout corretos.
+3. Detectar as extensões e features de ray tracing realmente disponíveis no dispositivo selecionado.
+4. Construir BLAS/TLAS e o primeiro pipeline `VK_KHR_ray_tracing_pipeline`, mantendo o fallback rasterizado.
+5. Só então planejar como compor a imagem final com o renderizador do Minecraft sem voltar a criar uma swapchain paralela ou causar tela preta.
 
-## Plataforma de desenvolvimento
+## Plataforma
 
 - Minecraft Java: **26.3**
 - Java: **25**
-- Fabric Loom: **1.19-SNAPSHOT**
 - Fabric Loader: **0.20.1**
 - Fabric API: **0.169.0+26.3**
+- Mod: **0.2.0-beta.1.12**
 
-## Bibliotecas nativas
+## Segurança e recursos
 
-O GitHub Actions compila a ponte JNI para Windows x86-64 e Linux x86-64 e inclui as bibliotecas no JAR. O mod mantém o modo seguro por padrão.
-
-## Histórico recente
-
-- **Beta 1.6:** contratos de cena puros em Java.
-- **Beta 1.7:** captura de câmera e ciclo de vida de chunks.
-- **Beta 1.8:** primeiro hook do Sodium; cópia bruta de uma seção para memória própria.
-- **Beta 1.9:** captura limitada de várias seções e conversão do layout compacto em triângulos neutros para o renderer.
-
-## Próximas etapas
-
-1. Validar em jogo múltiplas seções, atualizações e remoções de chunks.
-2. Melhorar a cobertura de caminhos de geometria e de outros renderizadores.
-3. Projetar buffers de geometria Vulkan e sincronização explícita.
-4. Somente após validar a etapa anterior, iniciar estruturas de aceleração e o pipeline de ray tracing.
+A integração com Sodium é opcional. A captura CPU e os buffers Vulkan pertencem ao Germano RTX; recursos temporários do Sodium não são retidos. O modo de renderização padrão não cria janelas SDL3 adicionais nem recursos Vulkan para a janela do Minecraft. Erros no salvamento opcional da prévia PNG não desligam o pipeline Vulkan.
