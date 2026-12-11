@@ -29,7 +29,7 @@ jobs:
         run: |
           # Some hosted images include a Microsoft apt feed that can return 403.
           # It is unrelated to this build; remove only that optional feed before apt refresh.
-          sudo find /etc/apt/sources.list.d -maxdepth 1 -type f \\( -iname '*microsoft*' -o -iname '*packages.microsoft*' \\) -delete
+          sudo rm -f /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/*packages.microsoft*
           sudo apt-get update
           sudo apt-get install -y glslang-tools
 
