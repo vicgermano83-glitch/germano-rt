@@ -264,10 +264,16 @@ public final class NativeRendererBridge {
             sessionHandle, vertexShaderSpirv, fragmentShaderSpirv, width, height);
     }
 
-    /** Draws the uploaded scene and returns readback statistics for the offscreen color target. */
+    /** Draws the uploaded scene with depth testing and returns offscreen color statistics. */
     public static long[] renderOffscreen(long sessionHandle, float[] viewProjection, int indexCount) {
         requireLoaded();
         return nativeRenderOffscreen(sessionHandle, viewProjection, indexCount);
+    }
+
+    /** Copies the last completed offscreen RGBA8 frame from Vulkan host-visible readback memory. */
+    public static byte[] readOffscreenPixels(long sessionHandle) {
+        requireLoaded();
+        return nativeReadOffscreenPixels(sessionHandle);
     }
 
     public static void destroyGpuUploadSession(long sessionHandle) {
@@ -289,6 +295,7 @@ public final class NativeRendererBridge {
         long sessionHandle, byte[] vertexShaderSpirv, byte[] fragmentShaderSpirv, int width, int height
     );
     private static native long[] nativeRenderOffscreen(long sessionHandle, float[] viewProjection, int indexCount);
+    private static native byte[] nativeReadOffscreenPixels(long sessionHandle);
     private static native void nativeDestroyGpuUploadSession(long sessionHandle);
     private static native long nativeCreateHiddenVulkanWindow();
     private static native void nativeDestroyHiddenVulkanWindow(long sdlWindowHandle);
