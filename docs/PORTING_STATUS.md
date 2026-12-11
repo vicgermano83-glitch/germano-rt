@@ -112,3 +112,24 @@ A compilação bem-sucedida não comprova que o teste é visualmente inofensivo 
 - Radiance Java: https://github.com/Minecraft-Radiance/Radiance
 - MCVR JNI RendererProxy: https://github.com/Minecraft-Radiance/MCVR/blob/main/src/core/middleware/com_radiance_client_proxy_vulkan_RendererProxy.cpp
 - MCVR window surface: https://github.com/Minecraft-Radiance/MCVR/blob/main/src/core/vulkan/window_surface.hpp
+
+
+## Beta 1.6 — Scene Capture Foundation
+
+A Beta 1.6 cria a primeira camada de dados de cena independente do jogo:
+
+- [x] Adicionar valores imutáveis para vetores, câmera, materiais, malhas e luzes.
+- [x] Publicar snapshots de frame com IDs únicos e referências de material verificadas.
+- [x] Copiar defensivamente os buffers de vértices, normais, UVs e índices.
+- [x] Adicionar builder de uso único para publicação de snapshots.
+- [x] Adicionar testes unitários JUnit 5 para validação e imutabilidade.
+- [x] Manter o caminho padrão sem janelas SDL3, recursos Vulkan adicionais ou hooks gráficos.
+
+**Ainda não implementado nesta versão:** captura real de chunks/blocos/entidades, mixins de captura, upload de geometria, render graph, sincronização Vulkan ou apresentação de frames. A vanilla continua controlando a imagem.
+
+Especificação: [SCENE_CAPTURE_FOUNDATION.md](SCENE_CAPTURE_FOUNDATION.md).
+Referência de arquitetura: [NVIDIA_RTX_REMIX_STUDY.md](NVIDIA_RTX_REMIX_STUDY.md).
+
+### Próximo marco — Beta 1.7: Minecraft Capture Adapter
+
+Investigar os pontos públicos e estáveis de captura do Minecraft 26.3/Fabric e construir um primeiro adaptador que produza snapshots observáveis sem alterar a renderização. A próxima implementação deve começar por uma fonte de geometria pequena e controlada, com fallback seguro e medição de memória.
