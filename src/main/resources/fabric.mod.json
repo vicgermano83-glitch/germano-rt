@@ -3,10 +3,11 @@
   "id": "germanort",
   "version": "${version}",
   "name": "Germano RTX",
-  "description": "Independent Minecraft 26.3 renderer with a renderer-neutral scene capture foundation.",
+  "description": "Independent Minecraft 26.3 renderer with a renderer-neutral scene capture adapter.",
   "authors": [
     "VicGermano"
   ],
+  "icon": "assets/germanort/icon.png",
   "contact": {
     "sources": "https://github.com/vicgermano83-glitch/germano-rt"
   },
