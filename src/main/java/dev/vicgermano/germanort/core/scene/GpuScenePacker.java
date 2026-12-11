@@ -59,9 +59,10 @@ public final class GpuScenePacker {
                 int p = vertex * 3;
                 int c = vertex * 4;
                 int t = vertex * 2;
-                vertices.putFloat(positions[p]);
-                vertices.putFloat(positions[p + 1]);
-                vertices.putFloat(positions[p + 2]);
+                // Sodium's compact positions are section-local; GPU geometry uses absolute world space.
+                vertices.putFloat(positions[p] + mesh.sectionOriginX());
+                vertices.putFloat(positions[p + 1] + mesh.sectionOriginY());
+                vertices.putFloat(positions[p + 2] + mesh.sectionOriginZ());
                 vertices.putFloat(normals[p]);
                 vertices.putFloat(normals[p + 1]);
                 vertices.putFloat(normals[p + 2]);
