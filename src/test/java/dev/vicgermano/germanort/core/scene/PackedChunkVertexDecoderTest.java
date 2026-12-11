@@ -30,7 +30,8 @@ class PackedChunkVertexDecoderTest {
         assertEquals(0.0f, positions[1], 0.0001f);
         assertEquals(0.0f, positions[2], 0.0001f);
         assertEquals(1.0f, positions[3], 0.0001f);
-        assertEquals(1.0f, positions[4], 0.0001f);
+        assertEquals(0.0f, positions[4], 0.0001f);
+        assertEquals(1.0f, positions[7], 0.0001f);
 
         float[] normals = mesh.normals();
         for (int vertex = 0; vertex < 4; vertex++) {
