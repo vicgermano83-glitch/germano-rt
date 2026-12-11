@@ -85,7 +85,8 @@ public final class MinecraftCaptureAdapter {
             if (frameId == 1L || frameId % LOG_INTERVAL_FRAMES == 0L) {
                 logger.info(
                     "Germano RTX scene context captured: frame={} worldRevision={} loadedChunks={} "
-                        + "cameraEye=({},{},{}) look=({},{},{}) geometryMeshes={} (mesh capture is not enabled yet).",
+                        + "cameraEye=({},{},{}) look=({},{},{}) rendererNeutralMeshes={} "
+                        + "(raw Sodium mesh capture is reported separately).",
                     snapshot.frameId(),
                     snapshot.worldRevision(),
                     loadedChunkCount,
