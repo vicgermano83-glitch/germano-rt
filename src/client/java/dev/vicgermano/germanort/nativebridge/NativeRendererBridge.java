@@ -255,6 +255,21 @@ public final class NativeRendererBridge {
         return nativeUploadGeometry(sessionHandle, vertexBytes, indexBytes);
     }
 
+    /** Creates a graphics pipeline and a color target separate from Minecraft's rendering window. */
+    public static void createOffscreenGraphicsPipeline(
+        long sessionHandle, byte[] vertexShaderSpirv, byte[] fragmentShaderSpirv, int width, int height
+    ) {
+        requireLoaded();
+        nativeCreateOffscreenGraphicsPipeline(
+            sessionHandle, vertexShaderSpirv, fragmentShaderSpirv, width, height);
+    }
+
+    /** Draws the uploaded scene and returns readback statistics for the offscreen color target. */
+    public static long[] renderOffscreen(long sessionHandle, float[] viewProjection, int indexCount) {
+        requireLoaded();
+        return nativeRenderOffscreen(sessionHandle, viewProjection, indexCount);
+    }
+
     public static void destroyGpuUploadSession(long sessionHandle) {
         requireLoaded();
         if (sessionHandle != 0L) nativeDestroyGpuUploadSession(sessionHandle);
