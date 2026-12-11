@@ -1495,7 +1495,7 @@ bool createAndUploadDeviceBuffer(
     }
 
     void *mapped = nullptr;
-    result = session->mapMemory(session->device, stagingMemory, 0, size, 0, &mapped);
+    result = session->mapMemory(session->device, stagingMemory, 0, VK_WHOLE_SIZE, 0, &mapped);
     if (result != VK_SUCCESS || mapped == nullptr) {
         error = "vkMapMemory for staging data failed with VkResult " + std::to_string(result) + ".";
         cleanup();
@@ -1875,7 +1875,7 @@ Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeUploadGeom
 
 JNIEXPORT void JNICALL
 Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeDestroyGpuUploadSession(
-    JNIEnv *env, jclass, jlong rawSession) {
+    JNIEnv *, jclass, jlong rawSession) {
     if (rawSession == 0) return;
     auto *session = fromJavaLong<GpuUploadSession *>(rawSession);
     releaseGpuUploadSession(session);
