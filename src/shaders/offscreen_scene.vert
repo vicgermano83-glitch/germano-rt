@@ -9,8 +9,10 @@ layout(push_constant) uniform CameraBlock {
 } camera;
 
 layout(location = 0) out vec4 vertexColor;
+layout(location = 1) out vec3 worldNormal;
 
 void main() {
     gl_Position = camera.viewProjection * vec4(inPosition, 1.0);
     vertexColor = inColor;
+    worldNormal = normalize(inNormal);
 }
