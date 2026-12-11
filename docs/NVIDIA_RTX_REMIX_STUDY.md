@@ -58,17 +58,27 @@ A divisão inicial recomendada é:
 
 Os nomes são uma proposta de organização, não diretórios já implementados.
 
-## Próxima etapa recomendada: Beta 1.6 — Scene Capture Foundation
+## Implementação: Beta 1.6 — Scene Capture Foundation
 
-A próxima etapa deve ser de fundação e observabilidade, não de troca do renderer:
+A Beta 1.6 implementa a primeira fatia desta arquitetura no Germano RTX:
 
-1. Criar contratos de dados de cena em Java puro, sem imports do Minecraft ou Vulkan.
-2. Acrescentar testes unitários para geometria, materiais, snapshots, validade e liberação.
-3. Investigar os pontos de captura disponíveis no Minecraft 26.3/Fabric antes de adicionar mixins.
-4. Fazer a camada de captura produzir snapshots verificáveis, sem submeter comandos gráficos ou substituir a renderização vanilla.
-5. Manter o modo seguro atual como padrão e não criar janelas SDL3 auxiliares, instâncias Vulkan, dispositivos ou swapchains de diagnóstico no caminho normal.
+- contratos Java puros para vetores, câmera, materiais, malhas, luzes e snapshots de cena;
+- buffers de malha com cópias defensivas para evitar mutação após publicação;
+- validação de IDs e referências entre malhas e materiais;
+- builder de uso único para publicar cada snapshot;
+- testes JUnit 5 para integridade e imutabilidade.
 
-Só depois da captura estar validada devemos implementar o primeiro passe de renderização. A integração precisa usar o caminho gráfico real do Minecraft e demonstrar sincronização, resize e encerramento sem interferir na imagem do jogo.
+O código fica em `src/main/java/dev/vicgermano/germanort/core/scene/`; a especificação está em [SCENE_CAPTURE_FOUNDATION.md](SCENE_CAPTURE_FOUNDATION.md). Esta é apenas a camada de dados: ainda não captura mundo real nem altera o renderer vanilla.
+
+## Próxima etapa recomendada: Beta 1.7 — Minecraft Capture Adapter
+
+1. Inspecionar os pontos de captura públicos/estáveis do Minecraft 26.3 e Fabric.
+2. Criar um adaptador pequeno que leia uma fonte controlada de geometria do cliente e produza um `SceneSnapshot`.
+3. Inicialmente registrar contagens e métricas, sem enviar dados ao Vulkan e sem mudar a imagem.
+4. Testar entradas/saídas de mundo, recarga de recursos, unload de chunks e encerramento.
+5. Medir custo de cópia e memória antes de selecionar buffers diretos ou uploads nativos.
+
+O modo seguro permanece padrão. A integração de renderização só avança depois que a captura tiver ownership, métricas e ciclo de vida comprovados.
 
 ## Critério de segurança para avançar
 
