@@ -7,11 +7,16 @@ import dev.vicgermano.germanort.core.scene.SceneSnapshot;
 import dev.vicgermano.germanort.nativebridge.NativeRendererBridge;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import org.slf4j.Logger;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Objects;
 
 /**
@@ -21,6 +26,7 @@ import java.util.Objects;
 public final class VulkanGpuGeometryUploader implements AutoCloseable {
     private static final long MIN_UPLOAD_INTERVAL_NANOS = 1_000_000_000L;
     private static final long MIN_RENDER_INTERVAL_NANOS = 500_000_000L;
+    private static final long MIN_PREVIEW_INTERVAL_NANOS = 5_000_000_000L;
     private static final int OFFSCREEN_WIDTH = 256;
     private static final int OFFSCREEN_HEIGHT = 144;
     private static final String VERTEX_SHADER = "/assets/germanort/shaders/offscreen_scene.vert.spv";
@@ -33,8 +39,10 @@ public final class VulkanGpuGeometryUploader implements AutoCloseable {
     private long lastUploadedGeometryStamp = Long.MIN_VALUE;
     private long lastUploadNanos;
     private long lastRenderNanos;
+    private long lastPreviewNanos;
     private int uploadedIndexCount;
     private long renderedFrames;
+    private boolean previewWarningLogged;
     private boolean disabled;
 
     public VulkanGpuGeometryUploader(MinecraftCaptureAdapter captureAdapter, Logger logger) {
@@ -93,7 +101,7 @@ public final class VulkanGpuGeometryUploader implements AutoCloseable {
         NativeRendererBridge.createOffscreenGraphicsPipeline(
             sessionHandle, vertexShader, fragmentShader, OFFSCREEN_WIDTH, OFFSCREEN_HEIGHT);
         logger.info("Germano RTX offscreen graphics pipeline created: {}x{} RGBA8 target, "
-            + "52-byte vertex input, camera push constants, color readback enabled.",
+            + "52-byte vertex input, camera push constants, depth test=LESS/depth write=ON, color readback enabled.",
             OFFSCREEN_WIDTH, OFFSCREEN_HEIGHT);
     }
 
@@ -131,9 +139,50 @@ public final class VulkanGpuGeometryUploader implements AutoCloseable {
         if (renderedFrames == 1L || renderedFrames % 4L == 0L) {
             logger.info(
                 "Germano RTX offscreen scene rendered: frame={} target={}x{} indices={} coveredPixels={} "
-                    + "pixelHash={} drawPath=VulkanGraphicsPipeline.",
+                    + "pixelHash={} depthTest=LESS drawPath=VulkanGraphicsPipeline.",
                 snapshot.frameId(), result[0], result[1], result[4], result[2],
                 Long.toUnsignedString(result[3]));
+        }
+        saveDebugPreviewWhenDue();
+    }
+
+    private void saveDebugPreviewWhenDue() {
+        long now = System.nanoTime();
+        if (lastPreviewNanos != 0L && now - lastPreviewNanos < MIN_PREVIEW_INTERVAL_NANOS) return;
+        try {
+            byte[] rgba = NativeRendererBridge.readOffscreenPixels(sessionHandle);
+            int expectedBytes = Math.multiplyExact(Math.multiplyExact(OFFSCREEN_WIDTH, OFFSCREEN_HEIGHT), 4);
+            if (rgba.length != expectedBytes) {
+                throw new IllegalStateException("Offscreen RGBA readback returned " + rgba.length
+                    + " bytes; expected " + expectedBytes + ".");
+            }
+
+            int[] argb = new int[OFFSCREEN_WIDTH * OFFSCREEN_HEIGHT];
+            for (int pixel = 0; pixel < argb.length; pixel++) {
+                int offset = pixel * 4;
+                int red = rgba[offset] & 0xFF;
+                int green = rgba[offset + 1] & 0xFF;
+                int blue = rgba[offset + 2] & 0xFF;
+                int alpha = rgba[offset + 3] & 0xFF;
+                argb[pixel] = (alpha << 24) | (red << 16) | (green << 8) | blue;
+            }
+
+            BufferedImage image = new BufferedImage(
+                OFFSCREEN_WIDTH, OFFSCREEN_HEIGHT, BufferedImage.TYPE_INT_ARGB);
+            image.setRGB(0, 0, OFFSCREEN_WIDTH, OFFSCREEN_HEIGHT, argb, 0, OFFSCREEN_WIDTH);
+            Path preview = FabricLoader.getInstance().getGameDir()
+                .resolve("germanort").resolve("debug").resolve("offscreen-beta-1.12.png");
+            Files.createDirectories(preview.getParent());
+            if (!ImageIO.write(image, "PNG", preview.toFile())) {
+                throw new IOException("No PNG ImageIO writer is available.");
+            }
+            lastPreviewNanos = now;
+            logger.info("Germano RTX Vulkan preview image saved: {}", preview.toAbsolutePath());
+        } catch (IOException | RuntimeException | LinkageError error) {
+            if (!previewWarningLogged) {
+                previewWarningLogged = true;
+                logger.warn("Germano RTX could not save the optional offscreen preview PNG; Vulkan rendering remains active.", error);
+            }
         }
     }
 
