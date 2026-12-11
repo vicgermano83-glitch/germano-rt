@@ -3,7 +3,7 @@
   "id": "germanort",
   "version": "${version}",
   "name": "Germano RTX",
-  "description": "Standalone Fabric renderer project. The Vulkan and ray-tracing backend is still under development.",
+  "description": "Independent Minecraft 26.3 renderer with a renderer-neutral scene capture foundation.",
   "authors": [
     "VicGermano"
   ],
