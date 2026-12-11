@@ -238,6 +238,28 @@ public final class NativeRendererBridge {
         nativeDestroyVulkanProbe(vkInstanceHandle, vkSurfaceHandle);
     }
 
+    /** Creates an isolated headless Vulkan device for Germano-owned geometry buffers. */
+    public static long createGpuUploadSession() {
+        requireLoaded();
+        return nativeCreateGpuUploadSession();
+    }
+
+    public static String describeGpuUploadSession(long sessionHandle) {
+        requireLoaded();
+        return nativeDescribeGpuUploadSession(sessionHandle);
+    }
+
+    /** Uploads interleaved vertex bytes and rebased uint32 indices into device-local buffers. */
+    public static long[] uploadGeometry(long sessionHandle, byte[] vertexBytes, byte[] indexBytes) {
+        requireLoaded();
+        return nativeUploadGeometry(sessionHandle, vertexBytes, indexBytes);
+    }
+
+    public static void destroyGpuUploadSession(long sessionHandle) {
+        requireLoaded();
+        if (sessionHandle != 0L) nativeDestroyGpuUploadSession(sessionHandle);
+    }
+
     private static void requireLoaded() {
         if (!loaded) {
             throw new IllegalStateException(
@@ -245,6 +267,10 @@ public final class NativeRendererBridge {
         }
     }
 
+    private static native long nativeCreateGpuUploadSession();
+    private static native String nativeDescribeGpuUploadSession(long sessionHandle);
+    private static native long[] nativeUploadGeometry(long sessionHandle, byte[] vertexBytes, byte[] indexBytes);
+    private static native void nativeDestroyGpuUploadSession(long sessionHandle);
     private static native long nativeCreateHiddenVulkanWindow();
     private static native void nativeDestroyHiddenVulkanWindow(long sdlWindowHandle);
     private static native String nativeDescribeWindow(long sdlWindowHandle);

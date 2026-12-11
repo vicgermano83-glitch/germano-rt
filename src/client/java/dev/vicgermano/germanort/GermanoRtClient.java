@@ -1,6 +1,7 @@
 package dev.vicgermano.germanort;
 
 import dev.vicgermano.germanort.capture.MinecraftCaptureAdapter;
+import dev.vicgermano.germanort.capture.VulkanGpuGeometryUploader;
 import dev.vicgermano.germanort.nativebridge.NativeRendererBridge;
 import dev.vicgermano.germanort.nativebridge.SdlWindowHandle;
 import dev.vicgermano.germanort.nativebridge.VulkanDeviceProbe;
@@ -23,15 +24,18 @@ public final class GermanoRtClient implements ClientModInitializer {
     private static VulkanProbe vulkanProbe;
     private static VulkanIsolatedSwapchainProbe isolatedSwapchainProbe;
     private static MinecraftCaptureAdapter captureAdapter;
+    private static VulkanGpuGeometryUploader geometryUploader;
 
     @Override
     public void onInitializeClient() {
-        LOGGER.info("Germano RTX Beta 1.9 Renderer-Neutral Geometry loaded for Minecraft 26.3.");
+        LOGGER.info("Germano RTX Beta 1.10 Vulkan Geometry Upload loaded for Minecraft 26.3.");
         captureAdapter = new MinecraftCaptureAdapter(LOGGER);
         captureAdapter.register();
 
         if (NativeRendererBridge.loadBundled(FabricLoader.getInstance().getGameDir())) {
             LOGGER.info("Germano RTX native bridge loaded successfully.");
+            geometryUploader = new VulkanGpuGeometryUploader(captureAdapter, LOGGER);
+            geometryUploader.register();
         } else {
             LOGGER.warn("Germano RTX native bridge is unavailable: {}", NativeRendererBridge.getLoadError());
         }
@@ -51,8 +55,8 @@ public final class GermanoRtClient implements ClientModInitializer {
                 LOGGER.warn("The isolated swapchain property is set, but it is ignored because -D{}=true is required first.",
                     DIAGNOSTICS_PROPERTY);
             }
-            LOGGER.info("Germano RTX safe mode: no extra SDL3 windows, Vulkan instances, surfaces, devices, "
-                + "or swapchains will be created. Minecraft retains full control of rendering.");
+            LOGGER.info("Germano RTX safe rendering mode: no SDL3 windows, surfaces, swapchains or Minecraft renderer resources "
+                + "will be created or modified. The isolated headless Vulkan uploader starts only after real scene geometry is captured.");
         }
     }
 

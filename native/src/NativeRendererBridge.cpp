@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstring>
+#include <new>
 #include <limits>
 #include <mutex>
 #include <sstream>
@@ -1285,6 +1287,598 @@ Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeDestroyVul
     for (jlong rawView : values) {
         if (rawView != 0) destroyImageView(device, fromJavaLong<VkImageView>(rawView), nullptr);
     }
+}
+
+} // extern "C"
+
+
+namespace {
+struct GpuUploadSession {
+    VkInstance instance = VK_NULL_HANDLE;
+    VkPhysicalDevice physicalDevice = VK_NULL_HANDLE;
+    VkPhysicalDeviceProperties properties{};
+    VkPhysicalDeviceMemoryProperties memoryProperties{};
+    VkDevice device = VK_NULL_HANDLE;
+    VkQueue queue = VK_NULL_HANDLE;
+    std::uint32_t queueFamily = 0;
+    VkCommandPool commandPool = VK_NULL_HANDLE;
+    VkBuffer vertexBuffer = VK_NULL_HANDLE;
+    VkDeviceMemory vertexMemory = VK_NULL_HANDLE;
+    VkBuffer indexBuffer = VK_NULL_HANDLE;
+    VkDeviceMemory indexMemory = VK_NULL_HANDLE;
+
+    PFN_vkDestroyInstance destroyInstance = nullptr;
+    PFN_vkEnumeratePhysicalDevices enumeratePhysicalDevices = nullptr;
+    PFN_vkGetPhysicalDeviceProperties getPhysicalDeviceProperties = nullptr;
+    PFN_vkGetPhysicalDeviceQueueFamilyProperties getQueueFamilyProperties = nullptr;
+    PFN_vkGetPhysicalDeviceMemoryProperties getPhysicalDeviceMemoryProperties = nullptr;
+    PFN_vkCreateDevice createDevice = nullptr;
+    PFN_vkGetDeviceProcAddr getDeviceProcAddr = nullptr;
+
+    PFN_vkDestroyDevice destroyDevice = nullptr;
+    PFN_vkDeviceWaitIdle deviceWaitIdle = nullptr;
+    PFN_vkGetDeviceQueue getDeviceQueue = nullptr;
+    PFN_vkCreateBuffer createBuffer = nullptr;
+    PFN_vkDestroyBuffer destroyBuffer = nullptr;
+    PFN_vkGetBufferMemoryRequirements getBufferMemoryRequirements = nullptr;
+    PFN_vkAllocateMemory allocateMemory = nullptr;
+    PFN_vkFreeMemory freeMemory = nullptr;
+    PFN_vkBindBufferMemory bindBufferMemory = nullptr;
+    PFN_vkMapMemory mapMemory = nullptr;
+    PFN_vkUnmapMemory unmapMemory = nullptr;
+    PFN_vkFlushMappedMemoryRanges flushMappedMemoryRanges = nullptr;
+    PFN_vkCreateCommandPool createCommandPool = nullptr;
+    PFN_vkDestroyCommandPool destroyCommandPool = nullptr;
+    PFN_vkAllocateCommandBuffers allocateCommandBuffers = nullptr;
+    PFN_vkFreeCommandBuffers freeCommandBuffers = nullptr;
+    PFN_vkBeginCommandBuffer beginCommandBuffer = nullptr;
+    PFN_vkEndCommandBuffer endCommandBuffer = nullptr;
+    PFN_vkCmdCopyBuffer cmdCopyBuffer = nullptr;
+    PFN_vkCmdPipelineBarrier cmdPipelineBarrier = nullptr;
+    PFN_vkQueueSubmit queueSubmit = nullptr;
+    PFN_vkQueueWaitIdle queueWaitIdle = nullptr;
+};
+
+void destroyGpuBuffer(
+    GpuUploadSession *session, VkBuffer buffer, VkDeviceMemory memory
+) {
+    if (!session || session->device == VK_NULL_HANDLE) return;
+    if (buffer != VK_NULL_HANDLE && session->destroyBuffer) {
+        session->destroyBuffer(session->device, buffer, nullptr);
+    }
+    if (memory != VK_NULL_HANDLE && session->freeMemory) {
+        session->freeMemory(session->device, memory, nullptr);
+    }
+}
+
+void releaseGpuUploadSession(GpuUploadSession *session) {
+    if (!session) return;
+    if (session->device != VK_NULL_HANDLE && session->deviceWaitIdle) {
+        session->deviceWaitIdle(session->device);
+    }
+    destroyGpuBuffer(session, session->vertexBuffer, session->vertexMemory);
+    destroyGpuBuffer(session, session->indexBuffer, session->indexMemory);
+    session->vertexBuffer = VK_NULL_HANDLE;
+    session->vertexMemory = VK_NULL_HANDLE;
+    session->indexBuffer = VK_NULL_HANDLE;
+    session->indexMemory = VK_NULL_HANDLE;
+
+    if (session->device != VK_NULL_HANDLE && session->commandPool != VK_NULL_HANDLE
+        && session->destroyCommandPool) {
+        session->destroyCommandPool(session->device, session->commandPool, nullptr);
+    }
+    if (session->device != VK_NULL_HANDLE && session->destroyDevice) {
+        session->destroyDevice(session->device, nullptr);
+    }
+    if (session->instance != VK_NULL_HANDLE && session->destroyInstance) {
+        session->destroyInstance(session->instance, nullptr);
+    }
+    delete session;
+}
+
+bool loadGpuDeviceFunctions(GpuUploadSession *session, std::string &error) {
+#define LOAD_GPU_FN(member, type, symbol) \
+    session->member = reinterpret_cast<type>(session->getDeviceProcAddr(session->device, symbol)); \
+    if (!session->member) { error = std::string("Vulkan device entry point unavailable: ") + symbol; return false; }
+
+    LOAD_GPU_FN(destroyDevice, PFN_vkDestroyDevice, "vkDestroyDevice")
+    LOAD_GPU_FN(deviceWaitIdle, PFN_vkDeviceWaitIdle, "vkDeviceWaitIdle")
+    LOAD_GPU_FN(getDeviceQueue, PFN_vkGetDeviceQueue, "vkGetDeviceQueue")
+    LOAD_GPU_FN(createBuffer, PFN_vkCreateBuffer, "vkCreateBuffer")
+    LOAD_GPU_FN(destroyBuffer, PFN_vkDestroyBuffer, "vkDestroyBuffer")
+    LOAD_GPU_FN(getBufferMemoryRequirements, PFN_vkGetBufferMemoryRequirements, "vkGetBufferMemoryRequirements")
+    LOAD_GPU_FN(allocateMemory, PFN_vkAllocateMemory, "vkAllocateMemory")
+    LOAD_GPU_FN(freeMemory, PFN_vkFreeMemory, "vkFreeMemory")
+    LOAD_GPU_FN(bindBufferMemory, PFN_vkBindBufferMemory, "vkBindBufferMemory")
+    LOAD_GPU_FN(mapMemory, PFN_vkMapMemory, "vkMapMemory")
+    LOAD_GPU_FN(unmapMemory, PFN_vkUnmapMemory, "vkUnmapMemory")
+    LOAD_GPU_FN(flushMappedMemoryRanges, PFN_vkFlushMappedMemoryRanges, "vkFlushMappedMemoryRanges")
+    LOAD_GPU_FN(createCommandPool, PFN_vkCreateCommandPool, "vkCreateCommandPool")
+    LOAD_GPU_FN(destroyCommandPool, PFN_vkDestroyCommandPool, "vkDestroyCommandPool")
+    LOAD_GPU_FN(allocateCommandBuffers, PFN_vkAllocateCommandBuffers, "vkAllocateCommandBuffers")
+    LOAD_GPU_FN(freeCommandBuffers, PFN_vkFreeCommandBuffers, "vkFreeCommandBuffers")
+    LOAD_GPU_FN(beginCommandBuffer, PFN_vkBeginCommandBuffer, "vkBeginCommandBuffer")
+    LOAD_GPU_FN(endCommandBuffer, PFN_vkEndCommandBuffer, "vkEndCommandBuffer")
+    LOAD_GPU_FN(cmdCopyBuffer, PFN_vkCmdCopyBuffer, "vkCmdCopyBuffer")
+    LOAD_GPU_FN(cmdPipelineBarrier, PFN_vkCmdPipelineBarrier, "vkCmdPipelineBarrier")
+    LOAD_GPU_FN(queueSubmit, PFN_vkQueueSubmit, "vkQueueSubmit")
+    LOAD_GPU_FN(queueWaitIdle, PFN_vkQueueWaitIdle, "vkQueueWaitIdle")
+#undef LOAD_GPU_FN
+    return true;
+}
+
+bool findGpuMemoryType(
+    const GpuUploadSession *session, std::uint32_t typeBits,
+    VkMemoryPropertyFlags required, VkMemoryPropertyFlags preferred,
+    std::uint32_t &selectedIndex, VkMemoryPropertyFlags &selectedFlags
+) {
+    int bestScore = -1;
+    for (std::uint32_t index = 0; index < session->memoryProperties.memoryTypeCount; ++index) {
+        if ((typeBits & (1U << index)) == 0) continue;
+        const VkMemoryPropertyFlags flags = session->memoryProperties.memoryTypes[index].propertyFlags;
+        if ((flags & required) != required) continue;
+        int score = 0;
+        if ((flags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) != 0) score += 4;
+        if ((flags & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT) != 0) score += 2;
+        if ((flags & VK_MEMORY_PROPERTY_HOST_CACHED_BIT) != 0) score += 1;
+        if ((flags & preferred) == preferred) score += 8;
+        if (score > bestScore) {
+            bestScore = score;
+            selectedIndex = index;
+            selectedFlags = flags;
+        }
+    }
+    return bestScore >= 0;
+}
+
+bool createAndUploadDeviceBuffer(
+    GpuUploadSession *session,
+    const std::uint8_t *source, VkDeviceSize size,
+    VkBufferUsageFlags finalUsage,
+    VkBuffer &destinationBuffer, VkDeviceMemory &destinationMemory,
+    std::string &error
+) {
+    VkBuffer stagingBuffer = VK_NULL_HANDLE;
+    VkDeviceMemory stagingMemory = VK_NULL_HANDLE;
+    VkBuffer newBuffer = VK_NULL_HANDLE;
+    VkDeviceMemory newMemory = VK_NULL_HANDLE;
+    VkCommandBuffer commandBuffer = VK_NULL_HANDLE;
+
+    auto cleanup = [&]() {
+        if (commandBuffer != VK_NULL_HANDLE) {
+            session->freeCommandBuffers(session->device, session->commandPool, 1, &commandBuffer);
+        }
+        destroyGpuBuffer(session, stagingBuffer, stagingMemory);
+        destroyGpuBuffer(session, newBuffer, newMemory);
+    };
+
+    VkBufferCreateInfo stagingInfo{};
+    stagingInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+    stagingInfo.size = size;
+    stagingInfo.usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+    stagingInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    VkResult result = session->createBuffer(session->device, &stagingInfo, nullptr, &stagingBuffer);
+    if (result != VK_SUCCESS || stagingBuffer == VK_NULL_HANDLE) {
+        error = "vkCreateBuffer for staging data failed with VkResult " + std::to_string(result) + ".";
+        cleanup();
+        return false;
+    }
+
+    VkMemoryRequirements stagingRequirements{};
+    session->getBufferMemoryRequirements(session->device, stagingBuffer, &stagingRequirements);
+    std::uint32_t stagingType = 0;
+    VkMemoryPropertyFlags stagingFlags = 0;
+    if (!findGpuMemoryType(session, stagingRequirements.memoryTypeBits,
+            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT,
+            VK_MEMORY_PROPERTY_HOST_COHERENT_BIT | VK_MEMORY_PROPERTY_HOST_CACHED_BIT,
+            stagingType, stagingFlags)) {
+        error = "No host-visible Vulkan memory type is available for upload staging.";
+        cleanup();
+        return false;
+    }
+
+    VkMemoryAllocateInfo stagingAllocation{};
+    stagingAllocation.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+    stagingAllocation.allocationSize = stagingRequirements.size;
+    stagingAllocation.memoryTypeIndex = stagingType;
+    result = session->allocateMemory(session->device, &stagingAllocation, nullptr, &stagingMemory);
+    if (result != VK_SUCCESS || stagingMemory == VK_NULL_HANDLE) {
+        error = "vkAllocateMemory for staging data failed with VkResult " + std::to_string(result) + ".";
+        cleanup();
+        return false;
+    }
+    result = session->bindBufferMemory(session->device, stagingBuffer, stagingMemory, 0);
+    if (result != VK_SUCCESS) {
+        error = "vkBindBufferMemory for staging data failed with VkResult " + std::to_string(result) + ".";
+        cleanup();
+        return false;
+    }
+
+    void *mapped = nullptr;
+    result = session->mapMemory(session->device, stagingMemory, 0, size, 0, &mapped);
+    if (result != VK_SUCCESS || mapped == nullptr) {
+        error = "vkMapMemory for staging data failed with VkResult " + std::to_string(result) + ".";
+        cleanup();
+        return false;
+    }
+    std::memcpy(mapped, source, static_cast<std::size_t>(size));
+    if ((stagingFlags & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT) == 0) {
+        VkMappedMemoryRange range{};
+        range.sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE;
+        range.memory = stagingMemory;
+        range.offset = 0;
+        range.size = VK_WHOLE_SIZE;
+        result = session->flushMappedMemoryRanges(session->device, 1, &range);
+    } else {
+        result = VK_SUCCESS;
+    }
+    session->unmapMemory(session->device, stagingMemory);
+    if (result != VK_SUCCESS) {
+        error = "vkFlushMappedMemoryRanges for staging data failed with VkResult " + std::to_string(result) + ".";
+        cleanup();
+        return false;
+    }
+
+    VkBufferCreateInfo destinationInfo{};
+    destinationInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+    destinationInfo.size = size;
+    destinationInfo.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT | finalUsage;
+    destinationInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    result = session->createBuffer(session->device, &destinationInfo, nullptr, &newBuffer);
+    if (result != VK_SUCCESS || newBuffer == VK_NULL_HANDLE) {
+        error = "vkCreateBuffer for device-local geometry failed with VkResult " + std::to_string(result) + ".";
+        cleanup();
+        return false;
+    }
+
+    VkMemoryRequirements destinationRequirements{};
+    session->getBufferMemoryRequirements(session->device, newBuffer, &destinationRequirements);
+    std::uint32_t destinationType = 0;
+    VkMemoryPropertyFlags destinationFlags = 0;
+    if (!findGpuMemoryType(session, destinationRequirements.memoryTypeBits,
+            VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+            destinationType, destinationFlags)
+        && !findGpuMemoryType(session, destinationRequirements.memoryTypeBits,
+            0, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, destinationType, destinationFlags)) {
+        error = "No compatible Vulkan memory type is available for the geometry buffer.";
+        cleanup();
+        return false;
+    }
+
+    VkMemoryAllocateInfo destinationAllocation{};
+    destinationAllocation.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+    destinationAllocation.allocationSize = destinationRequirements.size;
+    destinationAllocation.memoryTypeIndex = destinationType;
+    result = session->allocateMemory(session->device, &destinationAllocation, nullptr, &newMemory);
+    if (result != VK_SUCCESS || newMemory == VK_NULL_HANDLE) {
+        error = "vkAllocateMemory for device-local geometry failed with VkResult " + std::to_string(result) + ".";
+        cleanup();
+        return false;
+    }
+    result = session->bindBufferMemory(session->device, newBuffer, newMemory, 0);
+    if (result != VK_SUCCESS) {
+        error = "vkBindBufferMemory for device-local geometry failed with VkResult " + std::to_string(result) + ".";
+        cleanup();
+        return false;
+    }
+
+    VkCommandBufferAllocateInfo commandAllocation{};
+    commandAllocation.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+    commandAllocation.commandPool = session->commandPool;
+    commandAllocation.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+    commandAllocation.commandBufferCount = 1;
+    result = session->allocateCommandBuffers(session->device, &commandAllocation, &commandBuffer);
+    if (result != VK_SUCCESS || commandBuffer == VK_NULL_HANDLE) {
+        error = "vkAllocateCommandBuffers for geometry upload failed with VkResult " + std::to_string(result) + ".";
+        cleanup();
+        return false;
+    }
+
+    VkCommandBufferBeginInfo beginInfo{};
+    beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+    beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+    result = session->beginCommandBuffer(commandBuffer, &beginInfo);
+    if (result != VK_SUCCESS) {
+        error = "vkBeginCommandBuffer for geometry upload failed with VkResult " + std::to_string(result) + ".";
+        cleanup();
+        return false;
+    }
+
+    VkBufferCopy copyRegion{};
+    copyRegion.size = size;
+    session->cmdCopyBuffer(commandBuffer, stagingBuffer, newBuffer, 1, &copyRegion);
+
+    VkBufferMemoryBarrier barrier{};
+    barrier.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
+    barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    barrier.dstAccessMask = (finalUsage & VK_BUFFER_USAGE_INDEX_BUFFER_BIT) != 0
+        ? VK_ACCESS_INDEX_READ_BIT : VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT;
+    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.buffer = newBuffer;
+    barrier.offset = 0;
+    barrier.size = size;
+    session->cmdPipelineBarrier(
+        commandBuffer,
+        VK_PIPELINE_STAGE_TRANSFER_BIT,
+        VK_PIPELINE_STAGE_VERTEX_INPUT_BIT,
+        0, 0, nullptr, 1, &barrier, 0, nullptr
+    );
+
+    result = session->endCommandBuffer(commandBuffer);
+    if (result != VK_SUCCESS) {
+        error = "vkEndCommandBuffer for geometry upload failed with VkResult " + std::to_string(result) + ".";
+        cleanup();
+        return false;
+    }
+
+    VkSubmitInfo submitInfo{};
+    submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+    submitInfo.commandBufferCount = 1;
+    submitInfo.pCommandBuffers = &commandBuffer;
+    result = session->queueSubmit(session->queue, 1, &submitInfo, VK_NULL_HANDLE);
+    if (result == VK_SUCCESS) result = session->queueWaitIdle(session->queue);
+    if (result != VK_SUCCESS) {
+        error = "Vulkan queue submission for geometry upload failed with VkResult " + std::to_string(result) + ".";
+        cleanup();
+        return false;
+    }
+
+    session->freeCommandBuffers(session->device, session->commandPool, 1, &commandBuffer);
+    commandBuffer = VK_NULL_HANDLE;
+    destroyGpuBuffer(session, stagingBuffer, stagingMemory);
+    stagingBuffer = VK_NULL_HANDLE;
+    stagingMemory = VK_NULL_HANDLE;
+
+    destinationBuffer = newBuffer;
+    destinationMemory = newMemory;
+    return true;
+}
+} // namespace
+
+extern "C" {
+
+JNIEXPORT jlong JNICALL
+Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeCreateGpuUploadSession(
+    JNIEnv *env, jclass) {
+    if (!ensureApi(env)) return 0;
+    auto *session = new (std::nothrow) GpuUploadSession{};
+    if (!session) {
+        throwJava(env, "java/lang/OutOfMemoryError", "Could not allocate the Germano RTX Vulkan upload session.");
+        return 0;
+    }
+
+    auto fail = [&](const std::string &message) -> jlong {
+        releaseGpuUploadSession(session);
+        throwJava(env, "java/lang/IllegalStateException", message);
+        return 0;
+    };
+
+    PFN_vkGetInstanceProcAddr getProcAddr = getVulkanProcAddr(env);
+    if (!getProcAddr) {
+        delete session;
+        return 0;
+    }
+    const auto createInstance = reinterpret_cast<PFN_vkCreateInstance>(
+        getProcAddr(VK_NULL_HANDLE, "vkCreateInstance"));
+    if (!createInstance) return fail("Vulkan loader did not expose vkCreateInstance for the headless uploader.");
+
+    VkApplicationInfo applicationInfo{};
+    applicationInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
+    applicationInfo.pApplicationName = "Germano RTX Geometry Uploader";
+    applicationInfo.applicationVersion = VK_MAKE_VERSION(0, 2, 0);
+    applicationInfo.pEngineName = "Germano RTX";
+    applicationInfo.engineVersion = VK_MAKE_VERSION(0, 2, 0);
+    applicationInfo.apiVersion = VK_API_VERSION_1_0;
+
+    VkInstanceCreateInfo instanceInfo{};
+    instanceInfo.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+    instanceInfo.pApplicationInfo = &applicationInfo;
+    VkResult result = createInstance(&instanceInfo, nullptr, &session->instance);
+    if (result != VK_SUCCESS || session->instance == VK_NULL_HANDLE) {
+        return fail("Headless vkCreateInstance failed with VkResult " + std::to_string(result) + ".");
+    }
+
+    session->destroyInstance = reinterpret_cast<PFN_vkDestroyInstance>(
+        getProcAddr(session->instance, "vkDestroyInstance"));
+    session->enumeratePhysicalDevices = reinterpret_cast<PFN_vkEnumeratePhysicalDevices>(
+        getProcAddr(session->instance, "vkEnumeratePhysicalDevices"));
+    session->getPhysicalDeviceProperties = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties>(
+        getProcAddr(session->instance, "vkGetPhysicalDeviceProperties"));
+    session->getQueueFamilyProperties = reinterpret_cast<PFN_vkGetPhysicalDeviceQueueFamilyProperties>(
+        getProcAddr(session->instance, "vkGetPhysicalDeviceQueueFamilyProperties"));
+    session->getPhysicalDeviceMemoryProperties = reinterpret_cast<PFN_vkGetPhysicalDeviceMemoryProperties>(
+        getProcAddr(session->instance, "vkGetPhysicalDeviceMemoryProperties"));
+    session->createDevice = reinterpret_cast<PFN_vkCreateDevice>(
+        getProcAddr(session->instance, "vkCreateDevice"));
+    session->getDeviceProcAddr = reinterpret_cast<PFN_vkGetDeviceProcAddr>(
+        getProcAddr(session->instance, "vkGetDeviceProcAddr"));
+    if (!session->destroyInstance || !session->enumeratePhysicalDevices
+        || !session->getPhysicalDeviceProperties || !session->getQueueFamilyProperties
+        || !session->getPhysicalDeviceMemoryProperties || !session->createDevice
+        || !session->getDeviceProcAddr) {
+        return fail("Vulkan loader did not expose all headless device-selection functions.");
+    }
+
+    std::uint32_t physicalCount = 0;
+    result = session->enumeratePhysicalDevices(session->instance, &physicalCount, nullptr);
+    if (result != VK_SUCCESS || physicalCount == 0 || physicalCount > 32) {
+        return fail("Headless vkEnumeratePhysicalDevices failed or returned no devices (VkResult "
+            + std::to_string(result) + ").");
+    }
+    std::vector<VkPhysicalDevice> physicalDevices(physicalCount);
+    result = session->enumeratePhysicalDevices(session->instance, &physicalCount, physicalDevices.data());
+    if (result != VK_SUCCESS) {
+        return fail("Could not read the headless Vulkan physical-device list (VkResult "
+            + std::to_string(result) + ").");
+    }
+    physicalDevices.resize(physicalCount);
+
+    std::uint64_t bestScore = 0;
+    std::uint32_t bestQueueFamily = std::numeric_limits<std::uint32_t>::max();
+    for (VkPhysicalDevice physicalDevice : physicalDevices) {
+        VkPhysicalDeviceProperties properties{};
+        session->getPhysicalDeviceProperties(physicalDevice, &properties);
+        std::uint32_t familyCount = 0;
+        session->getQueueFamilyProperties(physicalDevice, &familyCount, nullptr);
+        if (familyCount == 0 || familyCount > 128) continue;
+        std::vector<VkQueueFamilyProperties> families(familyCount);
+        session->getQueueFamilyProperties(physicalDevice, &familyCount, families.data());
+        families.resize(familyCount);
+
+        for (std::uint32_t family = 0; family < familyCount; ++family) {
+            if (families[family].queueCount == 0
+                || (families[family].queueFlags & VK_QUEUE_GRAPHICS_BIT) == 0) continue;
+            std::uint64_t score = properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? 10000ULL
+                : properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU ? 5000ULL
+                : properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU ? 3000ULL : 1000ULL;
+            if (properties.vendorID == 0x10DE) score += 1000ULL;
+            if ((families[family].queueFlags & VK_QUEUE_TRANSFER_BIT) != 0) score += 100ULL;
+            if (score > bestScore) {
+                bestScore = score;
+                session->physicalDevice = physicalDevice;
+                session->properties = properties;
+                bestQueueFamily = family;
+            }
+        }
+    }
+    if (session->physicalDevice == VK_NULL_HANDLE
+        || bestQueueFamily == std::numeric_limits<std::uint32_t>::max()) {
+        return fail("No Vulkan physical device with a graphics-capable queue was found for geometry upload.");
+    }
+    session->queueFamily = bestQueueFamily;
+
+    const float queuePriority = 1.0F;
+    VkDeviceQueueCreateInfo queueInfo{};
+    queueInfo.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+    queueInfo.queueFamilyIndex = session->queueFamily;
+    queueInfo.queueCount = 1;
+    queueInfo.pQueuePriorities = &queuePriority;
+
+    VkPhysicalDeviceFeatures enabledFeatures{};
+    VkDeviceCreateInfo deviceInfo{};
+    deviceInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+    deviceInfo.queueCreateInfoCount = 1;
+    deviceInfo.pQueueCreateInfos = &queueInfo;
+    deviceInfo.pEnabledFeatures = &enabledFeatures;
+    result = session->createDevice(session->physicalDevice, &deviceInfo, nullptr, &session->device);
+    if (result != VK_SUCCESS || session->device == VK_NULL_HANDLE) {
+        return fail("Headless vkCreateDevice failed with VkResult " + std::to_string(result) + ".");
+    }
+
+    std::string functionError;
+    if (!loadGpuDeviceFunctions(session, functionError)) return fail(functionError);
+    session->getDeviceQueue(session->device, session->queueFamily, 0, &session->queue);
+    if (session->queue == VK_NULL_HANDLE) return fail("Vulkan returned a null graphics queue for geometry upload.");
+    session->getPhysicalDeviceMemoryProperties(session->physicalDevice, &session->memoryProperties);
+
+    VkCommandPoolCreateInfo poolInfo{};
+    poolInfo.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
+    poolInfo.flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT;
+    poolInfo.queueFamilyIndex = session->queueFamily;
+    result = session->createCommandPool(session->device, &poolInfo, nullptr, &session->commandPool);
+    if (result != VK_SUCCESS || session->commandPool == VK_NULL_HANDLE) {
+        return fail("vkCreateCommandPool for geometry uploads failed with VkResult "
+            + std::to_string(result) + ".");
+    }
+
+    return toJavaLong(session);
+}
+
+JNIEXPORT jstring JNICALL
+Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeDescribeGpuUploadSession(
+    JNIEnv *env, jclass, jlong rawSession) {
+    if (rawSession == 0) {
+        throwJava(env, "java/lang/IllegalArgumentException", "The Vulkan upload session handle is zero.");
+        return nullptr;
+    }
+    auto *session = fromJavaLong<GpuUploadSession *>(rawSession);
+    std::ostringstream description;
+    description << session->properties.deviceName
+        << " | vendor=0x" << std::hex << session->properties.vendorID
+        << " | device=0x" << session->properties.deviceID
+        << std::dec << " | Vulkan="
+        << VK_VERSION_MAJOR(session->properties.apiVersion) << "."
+        << VK_VERSION_MINOR(session->properties.apiVersion) << "."
+        << VK_VERSION_PATCH(session->properties.apiVersion)
+        << " | queueFamily=" << session->queueFamily;
+    return env->NewStringUTF(description.str().c_str());
+}
+
+JNIEXPORT jlongArray JNICALL
+Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeUploadGeometry(
+    JNIEnv *env, jclass, jlong rawSession, jbyteArray rawVertices, jbyteArray rawIndices) {
+    if (rawSession == 0 || rawVertices == nullptr || rawIndices == nullptr) {
+        throwJava(env, "java/lang/IllegalArgumentException",
+                  "A valid upload session and non-null vertex/index byte arrays are required.");
+        return nullptr;
+    }
+    const jsize vertexLength = env->GetArrayLength(rawVertices);
+    const jsize indexLength = env->GetArrayLength(rawIndices);
+    constexpr jsize MAX_BYTES = 64 * 1024 * 1024;
+    if (vertexLength <= 0 || indexLength <= 0
+        || vertexLength > MAX_BYTES || indexLength > MAX_BYTES
+        || static_cast<std::int64_t>(vertexLength) + indexLength > MAX_BYTES) {
+        throwJava(env, "java/lang/IllegalArgumentException",
+                  "The Vulkan geometry upload must contain 1..64 MiB of combined vertex and index data.");
+        return nullptr;
+    }
+
+    std::vector<std::uint8_t> vertices(static_cast<std::size_t>(vertexLength));
+    std::vector<std::uint8_t> indices(static_cast<std::size_t>(indexLength));
+    env->GetByteArrayRegion(rawVertices, 0, vertexLength, reinterpret_cast<jbyte *>(vertices.data()));
+    if (env->ExceptionCheck()) return nullptr;
+    env->GetByteArrayRegion(rawIndices, 0, indexLength, reinterpret_cast<jbyte *>(indices.data()));
+    if (env->ExceptionCheck()) return nullptr;
+
+    auto *session = fromJavaLong<GpuUploadSession *>(rawSession);
+    VkBuffer newVertexBuffer = VK_NULL_HANDLE;
+    VkDeviceMemory newVertexMemory = VK_NULL_HANDLE;
+    VkBuffer newIndexBuffer = VK_NULL_HANDLE;
+    VkDeviceMemory newIndexMemory = VK_NULL_HANDLE;
+    std::string error;
+
+    if (!createAndUploadDeviceBuffer(
+            session, vertices.data(), static_cast<VkDeviceSize>(vertices.size()),
+            VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
+            newVertexBuffer, newVertexMemory, error)) {
+        throwJava(env, "java/lang/IllegalStateException", error);
+        return nullptr;
+    }
+    if (!createAndUploadDeviceBuffer(
+            session, indices.data(), static_cast<VkDeviceSize>(indices.size()),
+            VK_BUFFER_USAGE_INDEX_BUFFER_BIT,
+            newIndexBuffer, newIndexMemory, error)) {
+        destroyGpuBuffer(session, newVertexBuffer, newVertexMemory);
+        throwJava(env, "java/lang/IllegalStateException", error);
+        return nullptr;
+    }
+
+    destroyGpuBuffer(session, session->vertexBuffer, session->vertexMemory);
+    destroyGpuBuffer(session, session->indexBuffer, session->indexMemory);
+    session->vertexBuffer = newVertexBuffer;
+    session->vertexMemory = newVertexMemory;
+    session->indexBuffer = newIndexBuffer;
+    session->indexMemory = newIndexMemory;
+
+    const jlong values[] = {
+        toJavaLong(session->vertexBuffer),
+        toJavaLong(session->indexBuffer),
+        static_cast<jlong>(vertexLength),
+        static_cast<jlong>(indexLength)
+    };
+    jlongArray output = env->NewLongArray(4);
+    if (!output) return nullptr;
+    env->SetLongArrayRegion(output, 0, 4, values);
+    return env->ExceptionCheck() ? nullptr : output;
+}
+
+JNIEXPORT void JNICALL
+Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeDestroyGpuUploadSession(
+    JNIEnv *env, jclass, jlong rawSession) {
+    if (rawSession == 0) return;
+    auto *session = fromJavaLong<GpuUploadSession *>(rawSession);
+    releaseGpuUploadSession(session);
 }
 
 } // extern "C"
