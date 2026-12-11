@@ -57,7 +57,7 @@ public final class MinecraftCaptureAdapter {
         ticksUntilCapture = 0;
 
         try {
-            Camera renderCamera = client.gameRenderer.getCamera();
+            Camera renderCamera = client.gameRenderer.mainCamera();
             if (renderCamera == null || !renderCamera.isInitialized()) return;
 
             net.minecraft.world.phys.Vec3 eye = renderCamera.position();
