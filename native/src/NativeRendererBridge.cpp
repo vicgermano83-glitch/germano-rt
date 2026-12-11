@@ -1306,6 +1306,22 @@ struct GpuUploadSession {
     VkDeviceMemory vertexMemory = VK_NULL_HANDLE;
     VkBuffer indexBuffer = VK_NULL_HANDLE;
     VkDeviceMemory indexMemory = VK_NULL_HANDLE;
+    VkDeviceSize vertexBufferBytes = 0;
+    VkDeviceSize indexBufferBytes = 0;
+
+    VkImage colorImage = VK_NULL_HANDLE;
+    VkDeviceMemory colorMemory = VK_NULL_HANDLE;
+    VkImageView colorView = VK_NULL_HANDLE;
+    VkRenderPass renderPass = VK_NULL_HANDLE;
+    VkFramebuffer framebuffer = VK_NULL_HANDLE;
+    VkPipelineLayout pipelineLayout = VK_NULL_HANDLE;
+    VkPipeline graphicsPipeline = VK_NULL_HANDLE;
+    VkBuffer readbackBuffer = VK_NULL_HANDLE;
+    VkDeviceMemory readbackMemory = VK_NULL_HANDLE;
+    VkDeviceSize readbackAllocationSize = 0;
+    VkMemoryPropertyFlags readbackMemoryFlags = 0;
+    std::uint32_t renderWidth = 0;
+    std::uint32_t renderHeight = 0;
 
     PFN_vkDestroyInstance destroyInstance = nullptr;
     PFN_vkEnumeratePhysicalDevices enumeratePhysicalDevices = nullptr;
@@ -1337,7 +1353,34 @@ struct GpuUploadSession {
     PFN_vkCmdPipelineBarrier cmdPipelineBarrier = nullptr;
     PFN_vkQueueSubmit queueSubmit = nullptr;
     PFN_vkQueueWaitIdle queueWaitIdle = nullptr;
+    PFN_vkCreateImage createImage = nullptr;
+    PFN_vkDestroyImage destroyImage = nullptr;
+    PFN_vkGetImageMemoryRequirements getImageMemoryRequirements = nullptr;
+    PFN_vkBindImageMemory bindImageMemory = nullptr;
+    PFN_vkCreateImageView createImageView = nullptr;
+    PFN_vkDestroyImageView destroyImageView = nullptr;
+    PFN_vkCreateRenderPass createRenderPass = nullptr;
+    PFN_vkDestroyRenderPass destroyRenderPass = nullptr;
+    PFN_vkCreateFramebuffer createFramebuffer = nullptr;
+    PFN_vkDestroyFramebuffer destroyFramebuffer = nullptr;
+    PFN_vkCreateShaderModule createShaderModule = nullptr;
+    PFN_vkDestroyShaderModule destroyShaderModule = nullptr;
+    PFN_vkCreatePipelineLayout createPipelineLayout = nullptr;
+    PFN_vkDestroyPipelineLayout destroyPipelineLayout = nullptr;
+    PFN_vkCreateGraphicsPipelines createGraphicsPipelines = nullptr;
+    PFN_vkDestroyPipeline destroyPipeline = nullptr;
+    PFN_vkCmdBeginRenderPass cmdBeginRenderPass = nullptr;
+    PFN_vkCmdEndRenderPass cmdEndRenderPass = nullptr;
+    PFN_vkCmdBindPipeline cmdBindPipeline = nullptr;
+    PFN_vkCmdBindVertexBuffers cmdBindVertexBuffers = nullptr;
+    PFN_vkCmdBindIndexBuffer cmdBindIndexBuffer = nullptr;
+    PFN_vkCmdPushConstants cmdPushConstants = nullptr;
+    PFN_vkCmdDrawIndexed cmdDrawIndexed = nullptr;
+    PFN_vkCmdCopyImageToBuffer cmdCopyImageToBuffer = nullptr;
+    PFN_vkInvalidateMappedMemoryRanges invalidateMappedMemoryRanges = nullptr;
 };
+void destroyOffscreenResources(GpuUploadSession *session);
+
 
 void destroyGpuBuffer(
     GpuUploadSession *session, VkBuffer buffer, VkDeviceMemory memory
@@ -1356,6 +1399,7 @@ void releaseGpuUploadSession(GpuUploadSession *session) {
     if (session->device != VK_NULL_HANDLE && session->deviceWaitIdle) {
         session->deviceWaitIdle(session->device);
     }
+    destroyOffscreenResources(session);
     destroyGpuBuffer(session, session->vertexBuffer, session->vertexMemory);
     destroyGpuBuffer(session, session->indexBuffer, session->indexMemory);
     session->vertexBuffer = VK_NULL_HANDLE;
@@ -1403,6 +1447,31 @@ bool loadGpuDeviceFunctions(GpuUploadSession *session, std::string &error) {
     LOAD_GPU_FN(cmdPipelineBarrier, PFN_vkCmdPipelineBarrier, "vkCmdPipelineBarrier")
     LOAD_GPU_FN(queueSubmit, PFN_vkQueueSubmit, "vkQueueSubmit")
     LOAD_GPU_FN(queueWaitIdle, PFN_vkQueueWaitIdle, "vkQueueWaitIdle")
+    LOAD_GPU_FN(createImage, PFN_vkCreateImage, "vkCreateImage")
+    LOAD_GPU_FN(destroyImage, PFN_vkDestroyImage, "vkDestroyImage")
+    LOAD_GPU_FN(getImageMemoryRequirements, PFN_vkGetImageMemoryRequirements, "vkGetImageMemoryRequirements")
+    LOAD_GPU_FN(bindImageMemory, PFN_vkBindImageMemory, "vkBindImageMemory")
+    LOAD_GPU_FN(createImageView, PFN_vkCreateImageView, "vkCreateImageView")
+    LOAD_GPU_FN(destroyImageView, PFN_vkDestroyImageView, "vkDestroyImageView")
+    LOAD_GPU_FN(createRenderPass, PFN_vkCreateRenderPass, "vkCreateRenderPass")
+    LOAD_GPU_FN(destroyRenderPass, PFN_vkDestroyRenderPass, "vkDestroyRenderPass")
+    LOAD_GPU_FN(createFramebuffer, PFN_vkCreateFramebuffer, "vkCreateFramebuffer")
+    LOAD_GPU_FN(destroyFramebuffer, PFN_vkDestroyFramebuffer, "vkDestroyFramebuffer")
+    LOAD_GPU_FN(createShaderModule, PFN_vkCreateShaderModule, "vkCreateShaderModule")
+    LOAD_GPU_FN(destroyShaderModule, PFN_vkDestroyShaderModule, "vkDestroyShaderModule")
+    LOAD_GPU_FN(createPipelineLayout, PFN_vkCreatePipelineLayout, "vkCreatePipelineLayout")
+    LOAD_GPU_FN(destroyPipelineLayout, PFN_vkDestroyPipelineLayout, "vkDestroyPipelineLayout")
+    LOAD_GPU_FN(createGraphicsPipelines, PFN_vkCreateGraphicsPipelines, "vkCreateGraphicsPipelines")
+    LOAD_GPU_FN(destroyPipeline, PFN_vkDestroyPipeline, "vkDestroyPipeline")
+    LOAD_GPU_FN(cmdBeginRenderPass, PFN_vkCmdBeginRenderPass, "vkCmdBeginRenderPass")
+    LOAD_GPU_FN(cmdEndRenderPass, PFN_vkCmdEndRenderPass, "vkCmdEndRenderPass")
+    LOAD_GPU_FN(cmdBindPipeline, PFN_vkCmdBindPipeline, "vkCmdBindPipeline")
+    LOAD_GPU_FN(cmdBindVertexBuffers, PFN_vkCmdBindVertexBuffers, "vkCmdBindVertexBuffers")
+    LOAD_GPU_FN(cmdBindIndexBuffer, PFN_vkCmdBindIndexBuffer, "vkCmdBindIndexBuffer")
+    LOAD_GPU_FN(cmdPushConstants, PFN_vkCmdPushConstants, "vkCmdPushConstants")
+    LOAD_GPU_FN(cmdDrawIndexed, PFN_vkCmdDrawIndexed, "vkCmdDrawIndexed")
+    LOAD_GPU_FN(cmdCopyImageToBuffer, PFN_vkCmdCopyImageToBuffer, "vkCmdCopyImageToBuffer")
+    LOAD_GPU_FN(invalidateMappedMemoryRanges, PFN_vkInvalidateMappedMemoryRanges, "vkInvalidateMappedMemoryRanges")
 #undef LOAD_GPU_FN
     return true;
 }
@@ -1634,6 +1703,346 @@ bool createAndUploadDeviceBuffer(
     destinationMemory = newMemory;
     return true;
 }
+
+void destroyOffscreenResources(GpuUploadSession *session) {
+    if (!session || session->device == VK_NULL_HANDLE) return;
+    if (session->graphicsPipeline != VK_NULL_HANDLE && session->destroyPipeline) {
+        session->destroyPipeline(session->device, session->graphicsPipeline, nullptr);
+    }
+    session->graphicsPipeline = VK_NULL_HANDLE;
+    if (session->pipelineLayout != VK_NULL_HANDLE && session->destroyPipelineLayout) {
+        session->destroyPipelineLayout(session->device, session->pipelineLayout, nullptr);
+    }
+    session->pipelineLayout = VK_NULL_HANDLE;
+    if (session->framebuffer != VK_NULL_HANDLE && session->destroyFramebuffer) {
+        session->destroyFramebuffer(session->device, session->framebuffer, nullptr);
+    }
+    session->framebuffer = VK_NULL_HANDLE;
+    if (session->renderPass != VK_NULL_HANDLE && session->destroyRenderPass) {
+        session->destroyRenderPass(session->device, session->renderPass, nullptr);
+    }
+    session->renderPass = VK_NULL_HANDLE;
+    if (session->colorView != VK_NULL_HANDLE && session->destroyImageView) {
+        session->destroyImageView(session->device, session->colorView, nullptr);
+    }
+    session->colorView = VK_NULL_HANDLE;
+    if (session->colorImage != VK_NULL_HANDLE && session->destroyImage) {
+        session->destroyImage(session->device, session->colorImage, nullptr);
+    }
+    session->colorImage = VK_NULL_HANDLE;
+    if (session->colorMemory != VK_NULL_HANDLE && session->freeMemory) {
+        session->freeMemory(session->device, session->colorMemory, nullptr);
+    }
+    session->colorMemory = VK_NULL_HANDLE;
+    if (session->readbackBuffer != VK_NULL_HANDLE && session->destroyBuffer) {
+        session->destroyBuffer(session->device, session->readbackBuffer, nullptr);
+    }
+    session->readbackBuffer = VK_NULL_HANDLE;
+    if (session->readbackMemory != VK_NULL_HANDLE && session->freeMemory) {
+        session->freeMemory(session->device, session->readbackMemory, nullptr);
+    }
+    session->readbackMemory = VK_NULL_HANDLE;
+    session->readbackAllocationSize = 0;
+    session->readbackMemoryFlags = 0;
+    session->renderWidth = 0;
+    session->renderHeight = 0;
+}
+
+bool initializeOffscreenGraphicsPipeline(
+    GpuUploadSession *session,
+    const std::uint32_t *vertexCode, std::size_t vertexBytes,
+    const std::uint32_t *fragmentCode, std::size_t fragmentBytes,
+    std::uint32_t width, std::uint32_t height,
+    std::string &error
+) {
+    if (!session || session->device == VK_NULL_HANDLE) {
+        error = "The headless Vulkan upload session is not ready.";
+        return false;
+    }
+    if (session->graphicsPipeline != VK_NULL_HANDLE) {
+        if (session->renderWidth == width && session->renderHeight == height) return true;
+        error = "The offscreen graphics pipeline already exists with different dimensions.";
+        return false;
+    }
+    if (!vertexCode || !fragmentCode || vertexBytes < 20 || fragmentBytes < 20
+        || (vertexBytes % 4) != 0 || (fragmentBytes % 4) != 0
+        || width == 0 || height == 0 || width > 2048 || height > 2048) {
+        error = "Invalid SPIR-V shader data or offscreen target dimensions.";
+        return false;
+    }
+
+    auto fail = [&](const std::string &message) {
+        error = message;
+        destroyOffscreenResources(session);
+        return false;
+    };
+
+    session->renderWidth = width;
+    session->renderHeight = height;
+
+    VkImageCreateInfo imageInfo{};
+    imageInfo.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+    imageInfo.imageType = VK_IMAGE_TYPE_2D;
+    imageInfo.format = VK_FORMAT_R8G8B8A8_UNORM;
+    imageInfo.extent = {width, height, 1};
+    imageInfo.mipLevels = 1;
+    imageInfo.arrayLayers = 1;
+    imageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
+    imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
+    imageInfo.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+    imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    imageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    VkResult result = session->createImage(session->device, &imageInfo, nullptr, &session->colorImage);
+    if (result != VK_SUCCESS || session->colorImage == VK_NULL_HANDLE) {
+        return fail("vkCreateImage for the offscreen color target failed with VkResult " + std::to_string(result) + ".");
+    }
+
+    VkMemoryRequirements imageRequirements{};
+    session->getImageMemoryRequirements(session->device, session->colorImage, &imageRequirements);
+    std::uint32_t imageMemoryType = 0;
+    VkMemoryPropertyFlags imageMemoryFlags = 0;
+    if (!findGpuMemoryType(session, imageRequirements.memoryTypeBits,
+            VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+            imageMemoryType, imageMemoryFlags)) {
+        return fail("No device-local Vulkan memory type is available for the offscreen color target.");
+    }
+    VkMemoryAllocateInfo imageAllocation{};
+    imageAllocation.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+    imageAllocation.allocationSize = imageRequirements.size;
+    imageAllocation.memoryTypeIndex = imageMemoryType;
+    result = session->allocateMemory(session->device, &imageAllocation, nullptr, &session->colorMemory);
+    if (result != VK_SUCCESS || session->colorMemory == VK_NULL_HANDLE) {
+        return fail("vkAllocateMemory for the offscreen color target failed with VkResult " + std::to_string(result) + ".");
+    }
+    result = session->bindImageMemory(session->device, session->colorImage, session->colorMemory, 0);
+    if (result != VK_SUCCESS) {
+        return fail("vkBindImageMemory for the offscreen color target failed with VkResult " + std::to_string(result) + ".");
+    }
+
+    VkImageViewCreateInfo viewInfo{};
+    viewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+    viewInfo.image = session->colorImage;
+    viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+    viewInfo.format = VK_FORMAT_R8G8B8A8_UNORM;
+    viewInfo.components = {VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY,
+                           VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY};
+    viewInfo.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    viewInfo.subresourceRange.baseMipLevel = 0;
+    viewInfo.subresourceRange.levelCount = 1;
+    viewInfo.subresourceRange.baseArrayLayer = 0;
+    viewInfo.subresourceRange.layerCount = 1;
+    result = session->createImageView(session->device, &viewInfo, nullptr, &session->colorView);
+    if (result != VK_SUCCESS || session->colorView == VK_NULL_HANDLE) {
+        return fail("vkCreateImageView for the offscreen color target failed with VkResult " + std::to_string(result) + ".");
+    }
+
+    VkAttachmentDescription colorAttachment{};
+    colorAttachment.format = VK_FORMAT_R8G8B8A8_UNORM;
+    colorAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
+    colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    colorAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    colorAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    colorAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    colorAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    colorAttachment.finalLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+
+    VkAttachmentReference colorReference{};
+    colorReference.attachment = 0;
+    colorReference.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+
+    VkSubpassDescription subpass{};
+    subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
+    subpass.colorAttachmentCount = 1;
+    subpass.pColorAttachments = &colorReference;
+
+    VkSubpassDependency dependencies[2]{};
+    dependencies[0].srcSubpass = VK_SUBPASS_EXTERNAL;
+    dependencies[0].dstSubpass = 0;
+    dependencies[0].srcStageMask = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
+    dependencies[0].dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+    dependencies[0].dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    dependencies[1].srcSubpass = 0;
+    dependencies[1].dstSubpass = VK_SUBPASS_EXTERNAL;
+    dependencies[1].srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+    dependencies[1].dstStageMask = VK_PIPELINE_STAGE_TRANSFER_BIT;
+    dependencies[1].srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    dependencies[1].dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+
+    VkRenderPassCreateInfo renderPassInfo{};
+    renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
+    renderPassInfo.attachmentCount = 1;
+    renderPassInfo.pAttachments = &colorAttachment;
+    renderPassInfo.subpassCount = 1;
+    renderPassInfo.pSubpasses = &subpass;
+    renderPassInfo.dependencyCount = 2;
+    renderPassInfo.pDependencies = dependencies;
+    result = session->createRenderPass(session->device, &renderPassInfo, nullptr, &session->renderPass);
+    if (result != VK_SUCCESS || session->renderPass == VK_NULL_HANDLE) {
+        return fail("vkCreateRenderPass for the offscreen pipeline failed with VkResult " + std::to_string(result) + ".");
+    }
+
+    VkFramebufferCreateInfo framebufferInfo{};
+    framebufferInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
+    framebufferInfo.renderPass = session->renderPass;
+    framebufferInfo.attachmentCount = 1;
+    framebufferInfo.pAttachments = &session->colorView;
+    framebufferInfo.width = width;
+    framebufferInfo.height = height;
+    framebufferInfo.layers = 1;
+    result = session->createFramebuffer(session->device, &framebufferInfo, nullptr, &session->framebuffer);
+    if (result != VK_SUCCESS || session->framebuffer == VK_NULL_HANDLE) {
+        return fail("vkCreateFramebuffer for the offscreen pipeline failed with VkResult " + std::to_string(result) + ".");
+    }
+
+    VkShaderModule vertexModule = VK_NULL_HANDLE;
+    VkShaderModule fragmentModule = VK_NULL_HANDLE;
+    VkShaderModuleCreateInfo shaderInfo{};
+    shaderInfo.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
+    shaderInfo.codeSize = vertexBytes;
+    shaderInfo.pCode = vertexCode;
+    result = session->createShaderModule(session->device, &shaderInfo, nullptr, &vertexModule);
+    if (result != VK_SUCCESS || vertexModule == VK_NULL_HANDLE) {
+        return fail("vkCreateShaderModule for the vertex shader failed with VkResult " + std::to_string(result) + ".");
+    }
+    shaderInfo.codeSize = fragmentBytes;
+    shaderInfo.pCode = fragmentCode;
+    result = session->createShaderModule(session->device, &shaderInfo, nullptr, &fragmentModule);
+    if (result != VK_SUCCESS || fragmentModule == VK_NULL_HANDLE) {
+        session->destroyShaderModule(session->device, vertexModule, nullptr);
+        return fail("vkCreateShaderModule for the fragment shader failed with VkResult " + std::to_string(result) + ".");
+    }
+
+    VkPushConstantRange cameraRange{};
+    cameraRange.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+    cameraRange.offset = 0;
+    cameraRange.size = sizeof(float) * 16;
+    VkPipelineLayoutCreateInfo layoutInfo{};
+    layoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+    layoutInfo.pushConstantRangeCount = 1;
+    layoutInfo.pPushConstantRanges = &cameraRange;
+    result = session->createPipelineLayout(session->device, &layoutInfo, nullptr, &session->pipelineLayout);
+    if (result != VK_SUCCESS || session->pipelineLayout == VK_NULL_HANDLE) {
+        session->destroyShaderModule(session->device, fragmentModule, nullptr);
+        session->destroyShaderModule(session->device, vertexModule, nullptr);
+        return fail("vkCreatePipelineLayout failed with VkResult " + std::to_string(result) + ".");
+    }
+
+    VkPipelineShaderStageCreateInfo stages[2]{};
+    stages[0].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
+    stages[0].module = vertexModule;
+    stages[0].pName = "main";
+    stages[1].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
+    stages[1].module = fragmentModule;
+    stages[1].pName = "main";
+
+    VkVertexInputBindingDescription binding{};
+    binding.binding = 0;
+    binding.stride = 52;
+    binding.inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
+    VkVertexInputAttributeDescription attributes[4]{};
+    attributes[0] = {0, 0, VK_FORMAT_R32G32B32_SFLOAT, 0};
+    attributes[1] = {1, 0, VK_FORMAT_R32G32B32_SFLOAT, 12};
+    attributes[2] = {2, 0, VK_FORMAT_R32G32B32A32_SFLOAT, 24};
+    attributes[3] = {3, 0, VK_FORMAT_R32G32_SFLOAT, 40};
+
+    VkPipelineVertexInputStateCreateInfo vertexInput{};
+    vertexInput.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
+    vertexInput.vertexBindingDescriptionCount = 1;
+    vertexInput.pVertexBindingDescriptions = &binding;
+    vertexInput.vertexAttributeDescriptionCount = 4;
+    vertexInput.pVertexAttributeDescriptions = attributes;
+
+    VkPipelineInputAssemblyStateCreateInfo inputAssembly{};
+    inputAssembly.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
+    inputAssembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+
+    VkViewport viewport{0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height), 0.0f, 1.0f};
+    VkRect2D scissor{{0, 0}, {width, height}};
+    VkPipelineViewportStateCreateInfo viewportState{};
+    viewportState.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
+    viewportState.viewportCount = 1;
+    viewportState.pViewports = &viewport;
+    viewportState.scissorCount = 1;
+    viewportState.pScissors = &scissor;
+
+    VkPipelineRasterizationStateCreateInfo rasterization{};
+    rasterization.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
+    rasterization.polygonMode = VK_POLYGON_MODE_FILL;
+    rasterization.cullMode = VK_CULL_MODE_NONE;
+    rasterization.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
+    rasterization.lineWidth = 1.0f;
+
+    VkPipelineMultisampleStateCreateInfo multisample{};
+    multisample.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
+    multisample.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+
+    VkPipelineColorBlendAttachmentState blendAttachment{};
+    blendAttachment.blendEnable = VK_FALSE;
+    blendAttachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT
+        | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+    VkPipelineColorBlendStateCreateInfo blendState{};
+    blendState.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
+    blendState.attachmentCount = 1;
+    blendState.pAttachments = &blendAttachment;
+
+    VkGraphicsPipelineCreateInfo pipelineInfo{};
+    pipelineInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
+    pipelineInfo.stageCount = 2;
+    pipelineInfo.pStages = stages;
+    pipelineInfo.pVertexInputState = &vertexInput;
+    pipelineInfo.pInputAssemblyState = &inputAssembly;
+    pipelineInfo.pViewportState = &viewportState;
+    pipelineInfo.pRasterizationState = &rasterization;
+    pipelineInfo.pMultisampleState = &multisample;
+    pipelineInfo.pColorBlendState = &blendState;
+    pipelineInfo.layout = session->pipelineLayout;
+    pipelineInfo.renderPass = session->renderPass;
+    pipelineInfo.subpass = 0;
+    result = session->createGraphicsPipelines(
+        session->device, VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &session->graphicsPipeline);
+    session->destroyShaderModule(session->device, fragmentModule, nullptr);
+    session->destroyShaderModule(session->device, vertexModule, nullptr);
+    if (result != VK_SUCCESS || session->graphicsPipeline == VK_NULL_HANDLE) {
+        return fail("vkCreateGraphicsPipelines failed with VkResult " + std::to_string(result) + ".");
+    }
+
+    const VkDeviceSize readbackBytes = static_cast<VkDeviceSize>(width) * height * 4;
+    VkBufferCreateInfo readbackInfo{};
+    readbackInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+    readbackInfo.size = readbackBytes;
+    readbackInfo.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+    readbackInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    result = session->createBuffer(session->device, &readbackInfo, nullptr, &session->readbackBuffer);
+    if (result != VK_SUCCESS || session->readbackBuffer == VK_NULL_HANDLE) {
+        return fail("vkCreateBuffer for offscreen pixel readback failed with VkResult " + std::to_string(result) + ".");
+    }
+    VkMemoryRequirements readbackRequirements{};
+    session->getBufferMemoryRequirements(session->device, session->readbackBuffer, &readbackRequirements);
+    std::uint32_t readbackType = 0;
+    if (!findGpuMemoryType(session, readbackRequirements.memoryTypeBits,
+            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT,
+            VK_MEMORY_PROPERTY_HOST_CACHED_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+            readbackType, session->readbackMemoryFlags)) {
+        return fail("No host-visible Vulkan memory type is available for offscreen pixel readback.");
+    }
+    VkMemoryAllocateInfo readbackAllocation{};
+    readbackAllocation.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+    readbackAllocation.allocationSize = readbackRequirements.size;
+    readbackAllocation.memoryTypeIndex = readbackType;
+    result = session->allocateMemory(session->device, &readbackAllocation, nullptr, &session->readbackMemory);
+    if (result != VK_SUCCESS || session->readbackMemory == VK_NULL_HANDLE) {
+        return fail("vkAllocateMemory for offscreen pixel readback failed with VkResult " + std::to_string(result) + ".");
+    }
+    result = session->bindBufferMemory(session->device, session->readbackBuffer, session->readbackMemory, 0);
+    if (result != VK_SUCCESS) {
+        return fail("vkBindBufferMemory for offscreen pixel readback failed with VkResult " + std::to_string(result) + ".");
+    }
+    session->readbackAllocationSize = readbackRequirements.size;
+    return true;
+}
+
 } // namespace
 
 extern "C" {
@@ -1860,6 +2269,8 @@ Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeUploadGeom
     session->vertexMemory = newVertexMemory;
     session->indexBuffer = newIndexBuffer;
     session->indexMemory = newIndexMemory;
+    session->vertexBufferBytes = static_cast<VkDeviceSize>(vertexLength);
+    session->indexBufferBytes = static_cast<VkDeviceSize>(indexLength);
 
     const jlong values[] = {
         toJavaLong(session->vertexBuffer),
@@ -1870,6 +2281,231 @@ Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeUploadGeom
     jlongArray output = env->NewLongArray(4);
     if (!output) return nullptr;
     env->SetLongArrayRegion(output, 0, 4, values);
+    return env->ExceptionCheck() ? nullptr : output;
+}
+
+
+JNIEXPORT void JNICALL
+Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeCreateOffscreenGraphicsPipeline(
+    JNIEnv *env, jclass, jlong rawSession, jbyteArray rawVertexShader, jbyteArray rawFragmentShader,
+    jint width, jint height) {
+    if (rawSession == 0 || rawVertexShader == nullptr || rawFragmentShader == nullptr
+        || width <= 0 || height <= 0 || width > 2048 || height > 2048) {
+        throwJava(env, "java/lang/IllegalArgumentException",
+                  "A valid Vulkan session, two SPIR-V shaders and bounded positive dimensions are required.");
+        return;
+    }
+    const jsize vertexLength = env->GetArrayLength(rawVertexShader);
+    const jsize fragmentLength = env->GetArrayLength(rawFragmentShader);
+    constexpr jsize MAX_SHADER_BYTES = 4 * 1024 * 1024;
+    if (vertexLength < 20 || fragmentLength < 20
+        || vertexLength > MAX_SHADER_BYTES || fragmentLength > MAX_SHADER_BYTES
+        || (vertexLength % 4) != 0 || (fragmentLength % 4) != 0) {
+        throwJava(env, "java/lang/IllegalArgumentException", "The offscreen shaders are not valid bounded SPIR-V byte streams.");
+        return;
+    }
+    std::vector<std::uint32_t> vertexCode(static_cast<std::size_t>(vertexLength / 4));
+    std::vector<std::uint32_t> fragmentCode(static_cast<std::size_t>(fragmentLength / 4));
+    env->GetByteArrayRegion(rawVertexShader, 0, vertexLength, reinterpret_cast<jbyte *>(vertexCode.data()));
+    if (env->ExceptionCheck()) return;
+    env->GetByteArrayRegion(rawFragmentShader, 0, fragmentLength, reinterpret_cast<jbyte *>(fragmentCode.data()));
+    if (env->ExceptionCheck()) return;
+    if (vertexCode.front() != 0x07230203U || fragmentCode.front() != 0x07230203U) {
+        throwJava(env, "java/lang/IllegalArgumentException", "A shader resource does not contain the SPIR-V magic word.");
+        return;
+    }
+
+    auto *session = fromJavaLong<GpuUploadSession *>(rawSession);
+    std::string error;
+    if (!initializeOffscreenGraphicsPipeline(
+            session, vertexCode.data(), static_cast<std::size_t>(vertexLength),
+            fragmentCode.data(), static_cast<std::size_t>(fragmentLength),
+            static_cast<std::uint32_t>(width), static_cast<std::uint32_t>(height), error)) {
+        throwJava(env, "java/lang/IllegalStateException", error);
+        return;
+    }
+}
+
+JNIEXPORT jlongArray JNICALL
+Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeRenderOffscreen(
+    JNIEnv *env, jclass, jlong rawSession, jfloatArray rawViewProjection, jint indexCount) {
+    if (rawSession == 0 || rawViewProjection == nullptr || indexCount <= 0) {
+        throwJava(env, "java/lang/IllegalArgumentException",
+                  "A valid session, camera matrix and positive index count are required for offscreen rendering.");
+        return nullptr;
+    }
+    if (env->GetArrayLength(rawViewProjection) != 16) {
+        throwJava(env, "java/lang/IllegalArgumentException", "The view-projection matrix must contain exactly 16 floats.");
+        return nullptr;
+    }
+    auto *session = fromJavaLong<GpuUploadSession *>(rawSession);
+    if (session->graphicsPipeline == VK_NULL_HANDLE || session->framebuffer == VK_NULL_HANDLE
+        || session->vertexBuffer == VK_NULL_HANDLE || session->indexBuffer == VK_NULL_HANDLE
+        || session->readbackBuffer == VK_NULL_HANDLE) {
+        throwJava(env, "java/lang/IllegalStateException", "The offscreen pipeline or uploaded scene buffers are not ready.");
+        return nullptr;
+    }
+    if (static_cast<VkDeviceSize>(indexCount) * sizeof(std::uint32_t) > session->indexBufferBytes) {
+        throwJava(env, "java/lang/IllegalArgumentException", "The requested draw exceeds the uploaded uint32 index buffer.");
+        return nullptr;
+    }
+
+    float matrix[16]{};
+    env->GetFloatArrayRegion(rawViewProjection, 0, 16, matrix);
+    if (env->ExceptionCheck()) return nullptr;
+    for (float value : matrix) {
+        if (!std::isfinite(value)) {
+            throwJava(env, "java/lang/IllegalArgumentException", "The view-projection matrix contains a non-finite value.");
+            return nullptr;
+        }
+    }
+
+    VkCommandBuffer commandBuffer = VK_NULL_HANDLE;
+    VkCommandBufferAllocateInfo allocation{};
+    allocation.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+    allocation.commandPool = session->commandPool;
+    allocation.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+    allocation.commandBufferCount = 1;
+    VkResult result = session->allocateCommandBuffers(session->device, &allocation, &commandBuffer);
+    if (result != VK_SUCCESS || commandBuffer == VK_NULL_HANDLE) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "vkAllocateCommandBuffers for offscreen drawing failed with VkResult " + std::to_string(result) + ".");
+        return nullptr;
+    }
+    auto freeCommand = [&]() {
+        if (commandBuffer != VK_NULL_HANDLE) {
+            session->freeCommandBuffers(session->device, session->commandPool, 1, &commandBuffer);
+            commandBuffer = VK_NULL_HANDLE;
+        }
+    };
+
+    VkCommandBufferBeginInfo begin{};
+    begin.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+    begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+    result = session->beginCommandBuffer(commandBuffer, &begin);
+    if (result != VK_SUCCESS) {
+        freeCommand();
+        throwJava(env, "java/lang/IllegalStateException",
+                  "vkBeginCommandBuffer for offscreen drawing failed with VkResult " + std::to_string(result) + ".");
+        return nullptr;
+    }
+
+    VkClearValue clear{};
+    clear.color = {{0.015f, 0.025f, 0.05f, 1.0f}};
+    VkRenderPassBeginInfo renderBegin{};
+    renderBegin.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+    renderBegin.renderPass = session->renderPass;
+    renderBegin.framebuffer = session->framebuffer;
+    renderBegin.renderArea = {{0, 0}, {session->renderWidth, session->renderHeight}};
+    renderBegin.clearValueCount = 1;
+    renderBegin.pClearValues = &clear;
+    session->cmdBeginRenderPass(commandBuffer, &renderBegin, VK_SUBPASS_CONTENTS_INLINE);
+    session->cmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, session->graphicsPipeline);
+    const VkDeviceSize vertexOffset = 0;
+    session->cmdBindVertexBuffers(commandBuffer, 0, 1, &session->vertexBuffer, &vertexOffset);
+    session->cmdBindIndexBuffer(commandBuffer, session->indexBuffer, 0, VK_INDEX_TYPE_UINT32);
+    session->cmdPushConstants(
+        commandBuffer, session->pipelineLayout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(matrix), matrix);
+    session->cmdDrawIndexed(commandBuffer, static_cast<std::uint32_t>(indexCount), 1, 0, 0, 0);
+    session->cmdEndRenderPass(commandBuffer);
+
+    VkBufferImageCopy copy{};
+    copy.bufferOffset = 0;
+    copy.bufferRowLength = 0;
+    copy.bufferImageHeight = 0;
+    copy.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    copy.imageSubresource.mipLevel = 0;
+    copy.imageSubresource.baseArrayLayer = 0;
+    copy.imageSubresource.layerCount = 1;
+    copy.imageOffset = {0, 0, 0};
+    copy.imageExtent = {session->renderWidth, session->renderHeight, 1};
+    session->cmdCopyImageToBuffer(
+        commandBuffer, session->colorImage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+        session->readbackBuffer, 1, &copy);
+
+    VkBufferMemoryBarrier hostBarrier{};
+    hostBarrier.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
+    hostBarrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    hostBarrier.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
+    hostBarrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    hostBarrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    hostBarrier.buffer = session->readbackBuffer;
+    hostBarrier.offset = 0;
+    hostBarrier.size = VK_WHOLE_SIZE;
+    session->cmdPipelineBarrier(
+        commandBuffer, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT,
+        0, 0, nullptr, 1, &hostBarrier, 0, nullptr);
+
+    result = session->endCommandBuffer(commandBuffer);
+    if (result != VK_SUCCESS) {
+        freeCommand();
+        throwJava(env, "java/lang/IllegalStateException",
+                  "vkEndCommandBuffer for offscreen drawing failed with VkResult " + std::to_string(result) + ".");
+        return nullptr;
+    }
+    VkSubmitInfo submit{};
+    submit.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+    submit.commandBufferCount = 1;
+    submit.pCommandBuffers = &commandBuffer;
+    result = session->queueSubmit(session->queue, 1, &submit, VK_NULL_HANDLE);
+    if (result == VK_SUCCESS) result = session->queueWaitIdle(session->queue);
+    freeCommand();
+    if (result != VK_SUCCESS) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "Vulkan queue submission for offscreen drawing failed with VkResult " + std::to_string(result) + ".");
+        return nullptr;
+    }
+
+    void *mapped = nullptr;
+    result = session->mapMemory(session->device, session->readbackMemory, 0, VK_WHOLE_SIZE, 0, &mapped);
+    if (result != VK_SUCCESS || mapped == nullptr) {
+        throwJava(env, "java/lang/IllegalStateException",
+                  "vkMapMemory for offscreen pixel readback failed with VkResult " + std::to_string(result) + ".");
+        return nullptr;
+    }
+    if ((session->readbackMemoryFlags & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT) == 0) {
+        VkMappedMemoryRange invalidate{};
+        invalidate.sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE;
+        invalidate.memory = session->readbackMemory;
+        invalidate.offset = 0;
+        invalidate.size = VK_WHOLE_SIZE;
+        result = session->invalidateMappedMemoryRanges(session->device, 1, &invalidate);
+        if (result != VK_SUCCESS) {
+            session->unmapMemory(session->device, session->readbackMemory);
+            throwJava(env, "java/lang/IllegalStateException",
+                      "vkInvalidateMappedMemoryRanges for offscreen readback failed with VkResult "
+                          + std::to_string(result) + ".");
+            return nullptr;
+        }
+    }
+
+    const auto *pixels = static_cast<const std::uint8_t *>(mapped);
+    const std::size_t pixelCount = static_cast<std::size_t>(session->renderWidth) * session->renderHeight;
+    std::uint64_t coveredPixels = 0;
+    std::uint64_t hash = 1469598103934665603ULL;
+    for (std::size_t pixel = 0; pixel < pixelCount; ++pixel) {
+        const std::size_t offset = pixel * 4;
+        const int difference = std::abs(static_cast<int>(pixels[offset]) - 4)
+            + std::abs(static_cast<int>(pixels[offset + 1]) - 6)
+            + std::abs(static_cast<int>(pixels[offset + 2]) - 13);
+        if (difference > 5) ++coveredPixels;
+        for (std::size_t channel = 0; channel < 4; ++channel) {
+            hash ^= pixels[offset + channel];
+            hash *= 1099511628211ULL;
+        }
+    }
+    session->unmapMemory(session->device, session->readbackMemory);
+
+    const jlong values[] = {
+        static_cast<jlong>(session->renderWidth),
+        static_cast<jlong>(session->renderHeight),
+        static_cast<jlong>(coveredPixels),
+        static_cast<jlong>(hash),
+        static_cast<jlong>(indexCount)
+    };
+    jlongArray output = env->NewLongArray(5);
+    if (!output) return nullptr;
+    env->SetLongArrayRegion(output, 0, 5, values);
     return env->ExceptionCheck() ? nullptr : output;
 }
 
