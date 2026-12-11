@@ -20,6 +20,36 @@ class CameraViewProjectionTest {
     }
 
     @Test
+    void tracksTranslatedWorldCameraPosition() {
+        CameraSnapshot camera = new CameraSnapshot(
+            new Vec3(32, 70, -16), new Vec3(0, 0, 1), new Vec3(0, 1, 0), 70, 0.1f, 100
+        );
+        float[] clip = transform(CameraViewProjection.create(camera, 320, 180), 32, 70, -11, 1);
+        assertEquals(0.0f, clip[0] / clip[3], 1.0e-6f);
+        assertEquals(0.0f, clip[1] / clip[3], 1.0e-6f);
+    }
+
+    @Test
+    void supportsCameraFacingAlongPositiveXAxis() {
+        CameraSnapshot camera = new CameraSnapshot(
+            new Vec3(10, 20, 30), new Vec3(1, 0, 0), new Vec3(0, 1, 0), 70, 0.1f, 100
+        );
+        float[] clip = transform(CameraViewProjection.create(camera, 320, 180), 15, 20, 30, 1);
+        assertEquals(0.0f, clip[0] / clip[3], 1.0e-6f);
+        assertEquals(0.0f, clip[1] / clip[3], 1.0e-6f);
+        assertTrue(clip[2] / clip[3] > 0.0f && clip[2] / clip[3] < 1.0f);
+    }
+
+    @Test
+    void flipsWorldUpTowardTheTopOfVulkanFramebuffer() {
+        CameraSnapshot camera = new CameraSnapshot(
+            new Vec3(0, 0, 0), new Vec3(0, 0, 1), new Vec3(0, 1, 0), 70, 0.1f, 100
+        );
+        float[] clip = transform(CameraViewProjection.create(camera, 320, 180), 0, 1, 5, 1);
+        assertTrue(clip[1] / clip[3] < 0.0f);
+    }
+
+    @Test
     void rejectsPointsBehindCameraThroughNegativeClipW() {
         CameraSnapshot camera = new CameraSnapshot(
             new Vec3(0, 0, 0), new Vec3(0, 0, 1), new Vec3(0, 1, 0), 70, 0.1f, 100
