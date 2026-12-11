@@ -23,6 +23,7 @@ public final class SodiumMeshCapture {
     private static final AtomicReference<SodiumCapturedSection> LATEST = new AtomicReference<>();
     private static final AtomicBoolean HOOK_REPORTED = new AtomicBoolean();
     private static final AtomicBoolean FAILURE_REPORTED = new AtomicBoolean();
+    private static final AtomicBoolean CAPTURE_IN_PROGRESS = new AtomicBoolean();
 
     private SodiumMeshCapture() {
     }
@@ -39,7 +40,8 @@ public final class SodiumMeshCapture {
      * ownership of and eventually frees its NativeBuffer instances.
      */
     public static void capture(Object task, Object output) {
-        if (task == null || output == null || LATEST.get() != null) {
+        if (task == null || output == null || LATEST.get() != null
+            || !CAPTURE_IN_PROGRESS.compareAndSet(false, true)) {
             return;
         }
 
@@ -124,6 +126,8 @@ public final class SodiumMeshCapture {
                     error
                 );
             }
+        } finally {
+            CAPTURE_IN_PROGRESS.set(false);
         }
     }
 
