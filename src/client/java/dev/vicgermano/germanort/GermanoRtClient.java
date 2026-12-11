@@ -28,7 +28,7 @@ public final class GermanoRtClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        LOGGER.info("Germano RTX Beta 1.10 Vulkan Geometry Upload loaded for Minecraft 26.3.");
+        LOGGER.info("Germano RTX Beta 1.11 Offscreen Graphics Pipeline loaded for Minecraft 26.3.");
         captureAdapter = new MinecraftCaptureAdapter(LOGGER);
         captureAdapter.register();
 
