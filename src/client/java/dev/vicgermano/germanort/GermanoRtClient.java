@@ -18,8 +18,9 @@ import java.util.List;
 /**
  * Client entrypoint for Germano RTX.
  *
- * <p>The scene capture adapter reads only client-side camera pose and chunk
- * lifecycle events. Experimental Vulkan diagnostics remain opt-in.</p>
+ * <p>Scene capture remains CPU-side and renderer-neutral. The optional Sodium
+ * mixin copies at most one completed section mesh. Experimental Vulkan
+ * diagnostics remain opt-in and do not participate in mesh capture.</p>
  */
 public final class GermanoRtClient implements ClientModInitializer {
     private static final Logger LOGGER = LoggerFactory.getLogger("Germano RTX");
@@ -31,7 +32,7 @@ public final class GermanoRtClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        LOGGER.info("Germano RTX Beta 1.7 Minecraft Capture Adapter loaded for Minecraft 26.3.");
+        LOGGER.info("Germano RTX Beta 1.8 Sodium Chunk Mesh Capture loaded for Minecraft 26.3.");
 
         captureAdapter = new MinecraftCaptureAdapter(LOGGER);
         captureAdapter.register();
