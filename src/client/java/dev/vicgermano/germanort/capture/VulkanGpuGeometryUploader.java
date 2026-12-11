@@ -1,6 +1,8 @@
 package dev.vicgermano.germanort.capture;
 
+import dev.vicgermano.germanort.core.scene.CameraViewProjection;
 import dev.vicgermano.germanort.core.scene.GpuScenePacker;
+import dev.vicgermano.germanort.core.scene.GeometryMeshSnapshot;
 import dev.vicgermano.germanort.core.scene.SceneSnapshot;
 import dev.vicgermano.germanort.nativebridge.NativeRendererBridge;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -8,21 +10,31 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import org.slf4j.Logger;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.Objects;
 
 /**
- * Uploads a bounded snapshot of Germano-owned geometry through an isolated,
- * headless Vulkan device. It never touches Minecraft's renderer or swapchain.
+ * Uploads captured geometry and renders it through a Germano-owned, headless Vulkan graphics pipeline.
+ * The offscreen image is read back for validation; Minecraft's renderer and window remain untouched.
  */
 public final class VulkanGpuGeometryUploader implements AutoCloseable {
     private static final long MIN_UPLOAD_INTERVAL_NANOS = 1_000_000_000L;
+    private static final long MIN_RENDER_INTERVAL_NANOS = 500_000_000L;
+    private static final int OFFSCREEN_WIDTH = 256;
+    private static final int OFFSCREEN_HEIGHT = 144;
+    private static final String VERTEX_SHADER = "/assets/germanort/shaders/offscreen_scene.vert.spv";
+    private static final String FRAGMENT_SHADER = "/assets/germanort/shaders/offscreen_scene.frag.spv";
 
     private final MinecraftCaptureAdapter captureAdapter;
     private final Logger logger;
     private long sessionHandle;
     private long lastObservedFrame = -1L;
-    private long lastUploadedWorldRevision = -1L;
+    private long lastUploadedGeometryStamp = Long.MIN_VALUE;
     private long lastUploadNanos;
+    private long lastRenderNanos;
+    private int uploadedIndexCount;
+    private long renderedFrames;
     private boolean disabled;
 
     public VulkanGpuGeometryUploader(MinecraftCaptureAdapter captureAdapter, Logger logger) {
@@ -33,7 +45,7 @@ public final class VulkanGpuGeometryUploader implements AutoCloseable {
     public void register() {
         ClientTickEvents.END_CLIENT_TICK.register(this::onEndClientTick);
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> close());
-        logger.info("Germano RTX headless Vulkan geometry uploader registered; it waits for the first non-empty scene.");
+        logger.info("Germano RTX offscreen Vulkan renderer registered; it waits for captured world geometry.");
     }
 
     private void onEndClientTick(Minecraft client) {
@@ -43,43 +55,108 @@ public final class VulkanGpuGeometryUploader implements AutoCloseable {
             || snapshot.geometryMeshes().isEmpty()) return;
 
         lastObservedFrame = snapshot.frameId();
-        if (snapshot.worldRevision() == lastUploadedWorldRevision) return;
-
-        long now = System.nanoTime();
-        if (lastUploadNanos != 0L && now - lastUploadNanos < MIN_UPLOAD_INTERVAL_NANOS) return;
-
         try {
-            if (sessionHandle == 0L) {
-                sessionHandle = NativeRendererBridge.createGpuUploadSession();
-                if (sessionHandle == 0L) {
-                    throw new IllegalStateException("Native Vulkan upload session returned a null handle.");
-                }
-                logger.info("Germano RTX headless Vulkan device ready: {}. No SDL window, surface or swapchain was created.",
-                    NativeRendererBridge.describeGpuUploadSession(sessionHandle));
+            ensurePipeline();
+
+            long now = System.nanoTime();
+            long geometryStamp = geometryStamp(snapshot);
+            if (geometryStamp != lastUploadedGeometryStamp
+                && (lastUploadNanos == 0L || now - lastUploadNanos >= MIN_UPLOAD_INTERVAL_NANOS)) {
+                uploadScene(snapshot, geometryStamp);
+                now = System.nanoTime();
             }
 
-            GpuScenePacker.PackedScene packed = GpuScenePacker.pack(snapshot.geometryMeshes());
-            long[] buffers = NativeRendererBridge.uploadGeometry(
-                sessionHandle, packed.vertexBytes(), packed.indexBytes());
-            if (buffers == null || buffers.length != 4 || buffers[0] == 0L || buffers[1] == 0L) {
-                throw new IllegalStateException("Native Vulkan upload returned invalid buffer handles.");
+            if (uploadedIndexCount > 0
+                && (lastRenderNanos == 0L || now - lastRenderNanos >= MIN_RENDER_INTERVAL_NANOS)) {
+                renderScene(snapshot);
             }
-
-            lastUploadedWorldRevision = snapshot.worldRevision();
-            lastUploadNanos = System.nanoTime();
-            logger.info(
-                "Germano RTX GPU geometry uploaded: frame={} worldRevision={} meshes={} vertices={} triangles={} "
-                    + "vertexBuffer=0x{} indexBuffer=0x{} vertexBytes={} indexBytes={}. "
-                    + "Data now resides in Germano-owned device-local Vulkan buffers; draw and ray tracing are not enabled yet.",
-                snapshot.frameId(), snapshot.worldRevision(), packed.meshRanges().size(),
-                packed.vertexCount(), packed.triangleCount(),
-                Long.toHexString(buffers[0]), Long.toHexString(buffers[1]),
-                buffers[2], buffers[3]);
-        } catch (RuntimeException | LinkageError error) {
+        } catch (RuntimeException | LinkageError | IOException error) {
             disabled = true;
-            logger.warn("Germano RTX headless Vulkan geometry upload was disabled after a safe failure. "
-                + "Minecraft's own renderer and swapchain were not modified.", error);
+            logger.warn("Germano RTX offscreen Vulkan rendering was disabled after a safe failure. "
+                + "Minecraft's renderer, window and swapchain were not modified.", error);
             close();
+        }
+    }
+
+    private void ensurePipeline() throws IOException {
+        if (sessionHandle != 0L) return;
+        sessionHandle = NativeRendererBridge.createGpuUploadSession();
+        if (sessionHandle == 0L) {
+            throw new IllegalStateException("Native Vulkan upload session returned a null handle.");
+        }
+
+        logger.info("Germano RTX headless Vulkan device ready: {}. No SDL window or swapchain was created.",
+            NativeRendererBridge.describeGpuUploadSession(sessionHandle));
+
+        byte[] vertexShader = readShader(VERTEX_SHADER);
+        byte[] fragmentShader = readShader(FRAGMENT_SHADER);
+        NativeRendererBridge.createOffscreenGraphicsPipeline(
+            sessionHandle, vertexShader, fragmentShader, OFFSCREEN_WIDTH, OFFSCREEN_HEIGHT);
+        logger.info("Germano RTX offscreen graphics pipeline created: {}x{} RGBA8 target, "
+            + "52-byte vertex input, camera push constants, color readback enabled.",
+            OFFSCREEN_WIDTH, OFFSCREEN_HEIGHT);
+    }
+
+    private void uploadScene(SceneSnapshot snapshot, long geometryStamp) {
+        GpuScenePacker.PackedScene packed = GpuScenePacker.pack(snapshot.geometryMeshes());
+        long[] buffers = NativeRendererBridge.uploadGeometry(
+            sessionHandle, packed.vertexBytes(), packed.indexBytes());
+        if (buffers == null || buffers.length != 4 || buffers[0] == 0L || buffers[1] == 0L) {
+            throw new IllegalStateException("Native Vulkan upload returned invalid buffer handles.");
+        }
+
+        uploadedIndexCount = Math.multiplyExact(packed.triangleCount(), 3);
+        lastUploadedGeometryStamp = geometryStamp;
+        lastUploadNanos = System.nanoTime();
+        logger.info(
+            "Germano RTX GPU geometry uploaded: frame={} worldRevision={} meshes={} vertices={} triangles={} "
+                + "vertexBuffer=0x{} indexBuffer=0x{} vertexBytes={} indexBytes={}.",
+            snapshot.frameId(), snapshot.worldRevision(), packed.meshRanges().size(),
+            packed.vertexCount(), packed.triangleCount(),
+            Long.toHexString(buffers[0]), Long.toHexString(buffers[1]),
+            buffers[2], buffers[3]);
+    }
+
+    private void renderScene(SceneSnapshot snapshot) {
+        float[] viewProjection = CameraViewProjection.create(
+            snapshot.camera(), OFFSCREEN_WIDTH, OFFSCREEN_HEIGHT);
+        long[] result = NativeRendererBridge.renderOffscreen(
+            sessionHandle, viewProjection, uploadedIndexCount);
+        if (result == null || result.length != 5) {
+            throw new IllegalStateException("Native Vulkan offscreen render returned invalid readback statistics.");
+        }
+
+        lastRenderNanos = System.nanoTime();
+        renderedFrames++;
+        if (renderedFrames == 1L || renderedFrames % 4L == 0L) {
+            logger.info(
+                "Germano RTX offscreen scene rendered: frame={} target={}x{} indices={} coveredPixels={} "
+                    + "pixelHash={} drawPath=VulkanGraphicsPipeline.",
+                snapshot.frameId(), result[0], result[1], result[4], result[2],
+                Long.toUnsignedString(result[3]));
+        }
+    }
+
+    private static long geometryStamp(SceneSnapshot snapshot) {
+        long value = 0xCBF29CE484222325L ^ snapshot.worldRevision();
+        for (GeometryMeshSnapshot mesh : snapshot.geometryMeshes()) {
+            value = (value ^ mesh.id().hashCode()) * 0x100000001B3L;
+            value = (value ^ mesh.vertexCount()) * 0x100000001B3L;
+            value = (value ^ mesh.triangleCount()) * 0x100000001B3L;
+        }
+        return value;
+    }
+
+    private static byte[] readShader(String resource) throws IOException {
+        try (InputStream input = VulkanGpuGeometryUploader.class.getResourceAsStream(resource)) {
+            if (input == null) {
+                throw new IOException("Compiled Germano RTX shader resource is missing: " + resource);
+            }
+            byte[] bytes = input.readAllBytes();
+            if (bytes.length < 20 || (bytes.length & 3) != 0) {
+                throw new IOException("Compiled Germano RTX shader has an invalid SPIR-V size: " + resource);
+            }
+            return bytes;
         }
     }
 
@@ -87,12 +164,13 @@ public final class VulkanGpuGeometryUploader implements AutoCloseable {
     public void close() {
         long handle = sessionHandle;
         sessionHandle = 0L;
+        uploadedIndexCount = 0;
         if (handle == 0L || !NativeRendererBridge.isLoaded()) return;
         try {
             NativeRendererBridge.destroyGpuUploadSession(handle);
-            logger.info("Germano RTX headless Vulkan upload buffers and device were released.");
+            logger.info("Germano RTX offscreen pipeline, readback target, geometry buffers and Vulkan device were released.");
         } catch (RuntimeException | LinkageError error) {
-            logger.warn("Germano RTX could not fully release its isolated Vulkan upload session.", error);
+            logger.warn("Germano RTX could not fully release its isolated Vulkan rendering session.", error);
         }
     }
 }
