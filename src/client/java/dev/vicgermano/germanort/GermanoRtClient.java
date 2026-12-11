@@ -30,7 +30,7 @@ public final class GermanoRtClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        LOGGER.info("Germano RTX Beta 1.5 Independent Vulkan Probe loaded for Minecraft 26.3.");
+        LOGGER.info("Germano RTX Beta 1.6 Scene Capture Foundation loaded for Minecraft 26.3.");
 
         if (NativeRendererBridge.loadBundled(FabricLoader.getInstance().getGameDir())) {
             LOGGER.info("Germano RTX native bridge loaded successfully.");
