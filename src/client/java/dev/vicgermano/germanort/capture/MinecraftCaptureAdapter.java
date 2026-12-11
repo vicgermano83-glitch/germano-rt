@@ -36,10 +36,10 @@ public final class MinecraftCaptureAdapter {
         });
         ClientChunkEvents.CHUNK_UNLOAD.register((level, chunk) -> {
             loadedChunkCount = Math.max(0, loadedChunkCount - 1);
-            int removed = SodiumMeshCapture.removeChunk(chunk.getPos().x, chunk.getPos().z);
+            int removed = SodiumMeshCapture.removeChunk(chunk.getPos().x(), chunk.getPos().z());
             if (removed > 0) {
                 logger.debug("Germano RTX removed {} captured section meshes for unloading chunk {},{}.",
-                    removed, chunk.getPos().x, chunk.getPos().z);
+                    removed, chunk.getPos().x(), chunk.getPos().z());
             }
             worldRevision++;
         });
