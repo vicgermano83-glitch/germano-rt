@@ -17,7 +17,7 @@ A Beta 1.6 introduz contratos de cena em Java puro, sem dependências de Minecra
 
 Os testes automatizados validam imutabilidade, buffers, câmera, materiais e integridade das referências. Esta versão ainda não captura dados do mundo nem altera a renderização vanilla. Nenhuma janela SDL3 ou recurso Vulkan adicional é criado pelo caminho padrão.
 
-## Alvo de desenvolvimento
+Detalhes dos contratos e testes: [Scene Capture Foundation](docs/SCENE_CAPTURE_FOUNDATION.md).\n\n## Alvo de desenvolvimento
 
 - Minecraft Java: **26.3**
 - Java: **25**
