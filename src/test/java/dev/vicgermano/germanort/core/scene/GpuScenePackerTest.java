@@ -47,7 +47,9 @@ class GpuScenePackerTest {
         assertEquals(6, packed.meshRanges().getFirst().indexCount());
 
         ByteBuffer vertexData = ByteBuffer.wrap(packed.vertexBytes()).order(ByteOrder.LITTLE_ENDIAN);
-        assertEquals(0.0f, vertexData.getFloat(0));
+        assertEquals(16.0f, vertexData.getFloat(0));
+        assertEquals(32.0f, vertexData.getFloat(4));
+        assertEquals(48.0f, vertexData.getFloat(8));
         assertEquals(0.0f, vertexData.getFloat(12));
         assertEquals(1.0f, vertexData.getFloat(24));
 
