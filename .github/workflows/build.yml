@@ -101,6 +101,13 @@ jobs:
           path: native-binaries
           merge-multiple: true
 
+      - name: Prepare Fabric mod icon
+        shell: bash
+        run: |
+          mkdir -p src/main/resources/assets/germanort
+          base64 --decode assets/germanort/icon.png.base64 > src/main/resources/assets/germanort/icon.png
+          test -s src/main/resources/assets/germanort/icon.png
+
       - name: Embed native libraries in the mod JAR
         shell: bash
         run: |
