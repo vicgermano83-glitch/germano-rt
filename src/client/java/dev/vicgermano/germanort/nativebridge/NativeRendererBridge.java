@@ -270,6 +270,10 @@ public final class NativeRendererBridge {
     private static native long nativeCreateGpuUploadSession();
     private static native String nativeDescribeGpuUploadSession(long sessionHandle);
     private static native long[] nativeUploadGeometry(long sessionHandle, byte[] vertexBytes, byte[] indexBytes);
+    private static native void nativeCreateOffscreenGraphicsPipeline(
+        long sessionHandle, byte[] vertexShaderSpirv, byte[] fragmentShaderSpirv, int width, int height
+    );
+    private static native long[] nativeRenderOffscreen(long sessionHandle, float[] viewProjection, int indexCount);
     private static native void nativeDestroyGpuUploadSession(long sessionHandle);
     private static native long nativeCreateHiddenVulkanWindow();
     private static native void nativeDestroyHiddenVulkanWindow(long sdlWindowHandle);
