@@ -73,4 +73,8 @@ O log de teste mais recente mostrou uma inicialização em Vulkan com Immediatel
 
 O projeto não declara dependência de runtime do Radiance e não carrega DLL/SO dele. A reutilização futura de componentes derivados de Radiance/MCVR continua sujeita às licenças e avisos de terceiros em docs/THIRD_PARTY_NOTICES.md.
 
-Consulte docs/PORTING_STATUS.md, docs/RENDERER_BRIDGE_DESIGN.md e native/README.md.
+## Pesquisa: NVIDIA RTX Remix
+
+O projeto oficial da NVIDIA foi analisado como referência de arquitetura, não como dependência de runtime. As conclusões, diferenças de compatibilidade e o desenho proposto para o Germano RTX estão em [docs/NVIDIA_RTX_REMIX_STUDY.md](docs/NVIDIA_RTX_REMIX_STUDY.md).
+
+Consulte também docs/PORTING_STATUS.md, docs/RENDERER_BRIDGE_DESIGN.md e native/README.md.
