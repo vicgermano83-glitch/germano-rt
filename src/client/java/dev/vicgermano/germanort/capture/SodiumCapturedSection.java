@@ -21,9 +21,6 @@ public record SodiumCapturedSection(
         if (passes.isEmpty()) {
             throw new IllegalArgumentException("passes must not be empty");
         }
-        if (capturedAtNanos < 0L) {
-            throw new IllegalArgumentException("capturedAtNanos must be non-negative");
-        }
     }
 
     public int totalVertexCount() {
