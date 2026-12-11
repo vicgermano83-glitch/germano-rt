@@ -12,45 +12,38 @@ public final class SceneSnapshotBuilder {
     private final List<MaterialSnapshot> materials = new ArrayList<>();
     private final List<MeshSnapshot> meshes = new ArrayList<>();
     private final List<LightSnapshot> lights = new ArrayList<>();
+    private final List<GeometryMeshSnapshot> geometryMeshes = new ArrayList<>();
     private boolean built;
 
-    public SceneSnapshotBuilder(
-        long frameId,
-        long worldRevision,
-        CameraSnapshot camera
-    ) {
+    public SceneSnapshotBuilder(long frameId, long worldRevision, CameraSnapshot camera) {
         this.frameId = frameId;
         this.worldRevision = worldRevision;
         this.camera = Objects.requireNonNull(camera, "camera");
     }
 
     public SceneSnapshotBuilder addMaterial(MaterialSnapshot material) {
-        ensureOpen();
-        materials.add(Objects.requireNonNull(material, "material"));
-        return this;
+        ensureOpen(); materials.add(Objects.requireNonNull(material, "material")); return this;
     }
 
     public SceneSnapshotBuilder addMesh(MeshSnapshot mesh) {
-        ensureOpen();
-        meshes.add(Objects.requireNonNull(mesh, "mesh"));
-        return this;
+        ensureOpen(); meshes.add(Objects.requireNonNull(mesh, "mesh")); return this;
     }
 
     public SceneSnapshotBuilder addLight(LightSnapshot light) {
-        ensureOpen();
-        lights.add(Objects.requireNonNull(light, "light"));
-        return this;
+        ensureOpen(); lights.add(Objects.requireNonNull(light, "light")); return this;
+    }
+
+    public SceneSnapshotBuilder addGeometryMesh(GeometryMeshSnapshot mesh) {
+        ensureOpen(); geometryMeshes.add(Objects.requireNonNull(mesh, "mesh")); return this;
     }
 
     public SceneSnapshot build() {
         ensureOpen();
         built = true;
-        return new SceneSnapshot(frameId, worldRevision, camera, materials, meshes, lights);
+        return new SceneSnapshot(frameId, worldRevision, camera, materials, meshes, lights, geometryMeshes);
     }
 
     private void ensureOpen() {
-        if (built) {
-            throw new IllegalStateException("scene snapshot builder has already been used");
-        }
+        if (built) throw new IllegalStateException("scene snapshot builder has already been used");
     }
 }
