@@ -2,7 +2,20 @@
 
 Mod independente de renderização para **Minecraft Java 26.3 + Fabric**.
 
-> **Versão atual:** 0.2.0-beta.1.5 (Beta 1.5 — Independent Vulkan Probe). O modo padrão continua carregando a ponte JNI sem criar recursos gráficos SDL3/Vulkan extras. O renderizador e a swapchain originais do Minecraft permanecem sob controle exclusivo do jogo.
+> **Versão atual:** 0.2.0-beta.1.6 (Beta 1.6 — Scene Capture Foundation). O modo padrão continua carregando a ponte JNI sem criar recursos gráficos SDL3/Vulkan extras. O renderizador e a swapchain originais do Minecraft permanecem sob controle exclusivo do jogo.
+
+## Beta 1.6 — Scene Capture Foundation
+
+A Beta 1.6 introduz contratos de cena em Java puro, sem dependências de Minecraft, Fabric, SDL3, LWJGL ou Vulkan:
+
+- `Vec3`: valor vetorial imutável e validado.
+- `CameraSnapshot`: pose e parâmetros de câmera.
+- `MaterialSnapshot`: cor base, opacidade, metalicidade, rugosidade, emissão e chaves de textura.
+- `MeshSnapshot`: buffers de posição, normal, UV e índices, com cópias defensivas e validação.
+- `LightSnapshot`: fontes de luz pontuais e direcionais.
+- `SceneSnapshot` / `SceneSnapshotBuilder`: publicação de um frame imutável, com IDs únicos e referências de materiais verificadas.
+
+Os testes automatizados validam imutabilidade, buffers, câmera, materiais e integridade das referências. Esta versão ainda não captura dados do mundo nem altera a renderização vanilla. Nenhuma janela SDL3 ou recurso Vulkan adicional é criado pelo caminho padrão.
 
 ## Alvo de desenvolvimento
 
