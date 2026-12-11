@@ -7,7 +7,6 @@ import dev.vicgermano.germanort.core.scene.Vec3;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
-import net.minecraft.world.phys.Vec3 as MinecraftVec3;
 import org.slf4j.Logger;
 
 import java.util.Objects;
@@ -58,8 +57,8 @@ public final class MinecraftCaptureAdapter {
         ticksUntilCapture = 0;
 
         try {
-            MinecraftVec3 eye = client.player.getEyePosition();
-            MinecraftVec3 look = client.player.getLookAngle();
+            net.minecraft.world.phys.Vec3 eye = client.player.getEyePosition();
+            net.minecraft.world.phys.Vec3 look = client.player.getLookAngle();
 
             Vec3 position = new Vec3((float) eye.x, (float) eye.y, (float) eye.z);
             Vec3 forward = new Vec3((float) look.x, (float) look.y, (float) look.z);
