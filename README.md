@@ -2,11 +2,23 @@
 
 Mod independente de renderização para **Minecraft Java 26.3 + Fabric**.
 
-> **Versão atual:** 0.2.0-beta.1.6 (Beta 1.6 — Scene Capture Foundation). O modo padrão continua carregando a ponte JNI sem criar recursos gráficos SDL3/Vulkan extras. O renderizador e a swapchain originais do Minecraft permanecem sob controle exclusivo do jogo.
+> **Versão em desenvolvimento:** 0.2.0-beta.1.7 (Minecraft Capture Adapter). O adaptador captura a pose dos olhos/direção do jogador e acompanha o ciclo de carregamento de chunks. Ele ainda não captura malhas dos modelos de blocos ou entidades.
+
+## Beta 1.7 — Minecraft Capture Adapter
+
+A Beta 1.7 conecta os eventos públicos do Fabric à estrutura neutra de cenas criada na Beta 1.6:
+
+- Captura periódica da posição dos olhos e direção de visão do jogador.
+- Contagem de eventos de carregamento/descarregamento de chunks.
+- Publicação de snapshots imutáveis com frame ID e revisão do mundo.
+- Nenhuma leitura em massa de blocos ou seções de chunks.
+- Nenhum mixin no renderer, nenhuma alteração de framebuffer e nenhuma chamada Vulkan adicional.
+
+**Importante:** esta etapa captura contexto de cena, não a geometria renderizada. O snapshot ainda contém zero malhas; o log informa isso explicitamente. A próxima etapa deve estudar o pipeline de extração de modelos/mesh do Minecraft e produzir uma malha de diagnóstico pequena, sem substituir o renderer atual.
 
 ## Beta 1.6 — Scene Capture Foundation
 
-A Beta 1.6 introduz contratos de cena em Java puro, sem dependências de Minecraft, Fabric, SDL3, LWJGL ou Vulkan:
+A Beta 1.6 introduziu contratos de cena em Java puro, sem dependências de Minecraft, Fabric, SDL3, LWJGL ou Vulkan:
 
 - `Vec3`: valor vetorial imutável e validado.
 - `CameraSnapshot`: pose e parâmetros de câmera.
@@ -15,9 +27,7 @@ A Beta 1.6 introduz contratos de cena em Java puro, sem dependências de Minecra
 - `LightSnapshot`: fontes de luz pontuais e direcionais.
 - `SceneSnapshot` / `SceneSnapshotBuilder`: publicação de um frame imutável, com IDs únicos e referências de materiais verificadas.
 
-Os testes automatizados validam imutabilidade, buffers, câmera, materiais e integridade das referências. Esta versão ainda não captura dados do mundo nem altera a renderização vanilla. Nenhuma janela SDL3 ou recurso Vulkan adicional é criado pelo caminho padrão.
-
-Detalhes dos contratos e testes: [Scene Capture Foundation](docs/SCENE_CAPTURE_FOUNDATION.md).
+Detalhes: [Scene Capture Foundation](docs/SCENE_CAPTURE_FOUNDATION.md) e [Minecraft Capture Adapter](docs/MC_CAPTURE_ADAPTER.md).
 
 ## Alvo de desenvolvimento
 
@@ -27,69 +37,39 @@ Detalhes dos contratos e testes: [Scene Capture Foundation](docs/SCENE_CAPTURE_F
 - Fabric Loader: **0.20.1**
 - Fabric API: **0.169.0+26.3**
 
-## Modo padrão: estabilidade
+## Modo gráfico seguro
 
-O modo padrão carrega a biblioteca nativa empacotada no JAR, mas não obtém o handle da janela SDL3, não consulta extensões Vulkan e não cria uma segunda VkInstance, VkSurfaceKHR, VkDevice, swapchain ou janela auxiliar durante a inicialização normal.
+O modo padrão carrega a biblioteca nativa empacotada no JAR, mas não obtém o handle da janela SDL3, não consulta extensões Vulkan e não cria instâncias, superfícies, dispositivos, swapchains ou janelas auxiliares extras. O Minecraft mantém o controle do renderer e da apresentação.
 
-Essa proteção reduz a interação do Germano RTX com o caminho gráfico do Minecraft. Ela não prova, por si só, qual componente causou a tela preta observada durante o teste da Beta 1.
+O adaptador de cena usa apenas eventos de tick/chunk e getters de posição/direção do jogador. Ele não chama o backend gráfico.
 
-## Diagnóstico experimental em etapas (desativado por padrão)
+## Diagnósticos Vulkan experimentais
 
-A Beta 1.5 separa o teste completo da janela de Minecraft. Quando as duas propriedades estão ativas, o teste cria uma janela auxiliar, uma VkInstance e uma superfície independentes; não consulta nem cria objetos Vulkan para a janela principal.
-
-**Etapa 1 — janela principal, instância/superfície e dispositivo da superfície do Minecraft:**
+Os diagnósticos anteriores continuam opt-in:
 
 ```text
 -Dgermanort.enableVulkanDiagnostics=true
 ```
 
-**Teste completo independente — janela SDL3 auxiliar oculta, VkInstance/superfície próprios, dispositivo/swapchain e VkImageViews:**
+O teste isolado completo exige também:
 
 ```text
--Dgermanort.enableVulkanDiagnostics=true
 -Dgermanort.enableIsolatedSwapchainProbe=true
 ```
 
-Use as propriedades somente em uma instância de teste duplicada no Modrinth. A segunda propriedade só funciona junto com a primeira. Antes de criar a janela auxiliar, o mod faz um smoke test de vínculo JNI dos métodos de criação/destruição de VkImageView usando argumentos inválidos que são rejeitados antes de qualquer chamada Vulkan. O teste completo não adquire imagens, não submete comandos e não apresenta frames.
-
-Se o Minecraft iniciar em OpenGL, a janela SDL3 não terá SDL_WINDOW_VULKAN. Nesse caso, a Beta 1.3 encerra o diagnóstico antes de criar qualquer objeto Vulkan do Germano RTX e informa claramente que o teste de image views não foi executado. Isso é um encerramento seguro, não uma falha de VkImageView.
+**Não habilite essas propriedades no perfil normal.** A execução com janela auxiliar permanece experimental, pois já houve regressão visual em testes anteriores.
 
 ## Bibliotecas nativas
 
-O GitHub Actions compila a ponte nativa para Windows x86-64 (germanort.dll) e Linux x86-64 (libgermanort.so). As duas bibliotecas são incluídas nos recursos do JAR; o mod seleciona e extrai a correspondente ao sistema operacional.
+O GitHub Actions compila a ponte nativa para Windows x86-64 (germanort.dll) e Linux x86-64 (libgermanort.so). As duas bibliotecas são incluídas nos recursos do JAR.
 
-## Histórico técnico
+O ícone Fabric é armazenado como PNG base64 no repositório e decodificado pelo workflow de build para o caminho declarado em `fabric.mod.json`.
 
-- Alpha.5: probes de instância, superfície, GPU, dispositivo e filas Vulkan foram validados na máquina de desenvolvimento.
-- Beta 1: uma swapchain de teste em janela auxiliar enumerou três imagens, mas o jogo apresentou tela preta durante o teste.
-- Beta 1.1: diagnósticos extras desligados por padrão; o usuário confirmou a inicialização normal novamente.
-- Beta 1.2: o diagnóstico opt-in passou a criar VkImageView para cada imagem da swapchain auxiliar.
-- Beta 1.3: diagnóstico dividido em duas propriedades; logs identificam as etapas concluídas e o estágio onde uma falha ocorre. Em OpenGL, a rotina encerra antes da criação de objetos Vulkan.
-- Beta 1.4: corrigido o vínculo C/JNI das funções de criação e destruição de VkImageView. O CMake agora gera o cabeçalho JNI a partir da classe Java e o inclui na compilação nativa para detectar divergências de assinatura. A compilação ainda precisa ser confirmada em runtime.
-- Beta 1.5: o teste completo cria sua própria janela SDL3, VkInstance, VkSurfaceKHR, VkDevice, swapchain e image views. Ele não reutiliza a VkInstance nem a janela do Minecraft. Um smoke test JNI confirma que os dois métodos nativos de image view resolvem antes do teste.
+## Próximos passos
 
-O log de teste mais recente mostrou uma inicialização em Vulkan com ImmediatelyFast presente e outra inicialização em OpenGL sem ele. A segunda entrou e saiu do mundo normalmente, mas não executou o teste de swapchain/image views. Isso torna o backend gráfico uma variável importante para investigar; ainda não identifica sozinho a causa da tela preta anterior.
-
-## Próximas etapas
-
-- [x] Preservar a inicialização padrão sem recursos gráficos adicionais.
-- [x] Tornar os diagnósticos Vulkan opt-in.
-- [x] Separar a validação da superfície principal do teste de swapchain auxiliar.
-- [x] Registrar o progresso das cinco fases do teste isolado.
-- [x] Criar e destruir VkImageView antes da swapchain, em diagnóstico opt-in.
-- [ ] Validar em runtime o estágio 5/5 de VkImageViews e o smoke test JNI na DLL recompilada.
-- [ ] Reproduzir e isolar a regressão visual da Beta 1 com testes controlados.
-- [ ] Criar recursos de sincronização em um alvo de teste isolado.
-- [ ] Adquirir uma imagem e submeter um primeiro comando Vulkan de teste.
-- [ ] Apresentar um frame de teste fora do caminho de renderização normal do Minecraft.
-- [ ] Planejar integração com o loop de renderização do jogo somente após validação independente.
-
-## Independência do Radiance
-
-O projeto não declara dependência de runtime do Radiance e não carrega DLL/SO dele. A reutilização futura de componentes derivados de Radiance/MCVR continua sujeita às licenças e avisos de terceiros em docs/THIRD_PARTY_NOTICES.md.
-
-## Pesquisa: NVIDIA RTX Remix
-
-O projeto oficial da NVIDIA foi analisado como referência de arquitetura, não como dependência de runtime. As conclusões, diferenças de compatibilidade e o desenho proposto para o Germano RTX estão em [docs/NVIDIA_RTX_REMIX_STUDY.md](docs/NVIDIA_RTX_REMIX_STUDY.md).
-
-Consulte também docs/PORTING_STATUS.md, docs/RENDERER_BRIDGE_DESIGN.md e native/README.md.
+- [x] Criar um formato neutro de cena.
+- [x] Capturar a pose básica do jogador e eventos de ciclo de vida de chunks.
+- [ ] Capturar uma malha real de bloco a partir do pipeline de modelos do Minecraft.
+- [ ] Validar texturas e metadados de materiais sem varredura excessiva.
+- [ ] Medir custo de captura e memória.
+- [ ] Projetar upload de geometria com sincronização explícita antes de qualquer frame próprio.
