@@ -1,5 +1,6 @@
 package dev.vicgermano.germanort;
 
+import dev.vicgermano.germanort.capture.MinecraftCaptureAdapter;
 import dev.vicgermano.germanort.nativebridge.NativeRendererBridge;
 import dev.vicgermano.germanort.nativebridge.SdlWindowHandle;
 import dev.vicgermano.germanort.nativebridge.VulkanDeviceProbe;
@@ -17,9 +18,8 @@ import java.util.List;
 /**
  * Client entrypoint for Germano RTX.
  *
- * Stable mode loads the bundled JNI library but performs no additional SDL3
- * or Vulkan operations during Minecraft startup. Experimental diagnostics
- * are staged behind explicit JVM properties.
+ * <p>The scene capture adapter reads only client-side camera pose and chunk
+ * lifecycle events. Experimental Vulkan diagnostics remain opt-in.</p>
  */
 public final class GermanoRtClient implements ClientModInitializer {
     private static final Logger LOGGER = LoggerFactory.getLogger("Germano RTX");
@@ -27,10 +27,14 @@ public final class GermanoRtClient implements ClientModInitializer {
     private static final String ISOLATED_PROBE_PROPERTY = "germanort.enableIsolatedSwapchainProbe";
     private static VulkanProbe vulkanProbe;
     private static VulkanIsolatedSwapchainProbe isolatedSwapchainProbe;
+    private static MinecraftCaptureAdapter captureAdapter;
 
     @Override
     public void onInitializeClient() {
-        LOGGER.info("Germano RTX Beta 1.6 Scene Capture Foundation loaded for Minecraft 26.3.");
+        LOGGER.info("Germano RTX Beta 1.7 Minecraft Capture Adapter loaded for Minecraft 26.3.");
+
+        captureAdapter = new MinecraftCaptureAdapter(LOGGER);
+        captureAdapter.register();
 
         if (NativeRendererBridge.loadBundled(FabricLoader.getInstance().getGameDir())) {
             LOGGER.info("Germano RTX native bridge loaded successfully.");
@@ -71,8 +75,6 @@ public final class GermanoRtClient implements ClientModInitializer {
             return;
         }
 
-        // The full swapchain test must not inspect, wrap, or create Vulkan objects
-        // for Minecraft's SDL window. Run it entirely against a helper-owned instance.
         if (isolatedProbeEnabled) {
             inspectIndependentSwapchainProbe();
             return;
