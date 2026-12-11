@@ -28,7 +28,7 @@ public final class GermanoRtClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        LOGGER.info("Germano RTX Beta 1.12 Depth Buffer Preview loaded for Minecraft 26.3.");
+        LOGGER.info("Germano RTX Beta 1.13 Active Camera Capture loaded for Minecraft 26.3.");
         captureAdapter = new MinecraftCaptureAdapter(LOGGER);
         captureAdapter.register();
 
