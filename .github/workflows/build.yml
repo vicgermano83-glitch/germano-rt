@@ -18,6 +18,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  shader-build:
+    name: Compile offscreen Vulkan shaders
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install GLSL compiler and SPIR-V validator
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y glslang-tools
+
+      - name: Compile shaders for Vulkan 1.0
+        run: |
+          mkdir -p build-shaders
+          glslangValidator -V --target-env vulkan1.0 -S vert src/shaders/offscreen_scene.vert -o build-shaders/offscreen_scene.vert.spv
+          glslangValidator -V --target-env vulkan1.0 -S frag src/shaders/offscreen_scene.frag -o build-shaders/offscreen_scene.frag.spv
+          spirv-val --target-env vulkan1.0 build-shaders/offscreen_scene.vert.spv
+          spirv-val --target-env vulkan1.0 build-shaders/offscreen_scene.frag.spv
+          test -s build-shaders/offscreen_scene.vert.spv
+          test -s build-shaders/offscreen_scene.frag.spv
+
+      - name: Upload compiled Vulkan shaders
+        uses: actions/upload-artifact@v4
+        with:
+          name: germanort-shaders
+          path: build-shaders/*.spv
+          if-no-files-found: error
+
   native-check:
     name: Native SDL3 bridge / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
@@ -77,7 +106,7 @@ jobs:
 
   build:
     name: Minecraft 26.3 / Java 25
-    needs: native-check
+    needs: [native-check, shader-build]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
@@ -101,6 +130,12 @@ jobs:
           path: native-binaries
           merge-multiple: true
 
+      - name: Download compiled Vulkan shaders
+        uses: actions/download-artifact@v4
+        with:
+          name: germanort-shaders
+          path: compiled-shaders
+
       - name: Prepare Fabric mod icon
         shell: bash
         run: |
@@ -113,8 +148,11 @@ jobs:
         run: |
           mkdir -p src/main/resources/natives/windows-x86_64
           mkdir -p src/main/resources/natives/linux-x86_64
+          mkdir -p src/main/resources/assets/germanort/shaders
           cp native-binaries/germanort.dll src/main/resources/natives/windows-x86_64/germanort.dll
           cp native-binaries/libgermanort.so src/main/resources/natives/linux-x86_64/libgermanort.so
+          cp compiled-shaders/offscreen_scene.vert.spv src/main/resources/assets/germanort/shaders/offscreen_scene.vert.spv
+          cp compiled-shaders/offscreen_scene.frag.spv src/main/resources/assets/germanort/shaders/offscreen_scene.frag.spv
 
       - name: Compile and package
         run: gradle --no-daemon build
