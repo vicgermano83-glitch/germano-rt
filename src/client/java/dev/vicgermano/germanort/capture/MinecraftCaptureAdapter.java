@@ -57,12 +57,12 @@ public final class MinecraftCaptureAdapter {
         ticksUntilCapture = 0;
 
         try {
-            Camera renderCamera = client.gameRenderer.getMainCamera();
+            Camera renderCamera = client.gameRenderer.getCamera();
             if (renderCamera == null || !renderCamera.isInitialized()) return;
 
-            net.minecraft.world.phys.Vec3 eye = renderCamera.getPosition();
-            var look = renderCamera.getLookVector();
-            var cameraUp = renderCamera.getUpVector();
+            net.minecraft.world.phys.Vec3 eye = renderCamera.position();
+            var look = renderCamera.forwardVector();
+            var cameraUp = renderCamera.upVector();
             Vec3 position = new Vec3((float) eye.x, (float) eye.y, (float) eye.z);
             Vec3 forward = new Vec3(look.x(), look.y(), look.z());
             Vec3 up = new Vec3(cameraUp.x(), cameraUp.y(), cameraUp.z());
