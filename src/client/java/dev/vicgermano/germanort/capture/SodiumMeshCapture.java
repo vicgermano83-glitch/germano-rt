@@ -131,6 +131,17 @@ public final class SodiumMeshCapture {
         }
     }
 
+    /** Clears every retained section when Minecraft unloads the client world. */
+    public static int clearAll() {
+        synchronized (STORE_LOCK) {
+            int removed = RETAINED.size();
+            RETAINED.clear();
+            retainedRawBytes = 0L;
+            retainedCpuBytes = 0L;
+            return removed;
+        }
+    }
+
     /** Removes cached section geometry when its owning chunk unloads. */
     public static int removeChunk(int chunkX, int chunkZ) {
         synchronized (STORE_LOCK) {
