@@ -67,6 +67,27 @@ class PackedChunkVertexDecoderTest {
     }
 
     @Test
+    void contentHashChangesWhenMeshAttributesChangeWithoutChangingMeshShape() {
+        GeometryMeshSnapshot original = PackedChunkVertexDecoder.decode(
+            0, 0, 0, "SOLID", 4, PackedChunkVertexDecoder.STRIDE_BYTES, makeQuad());
+
+        float[] changedPositions = original.positions();
+        changedPositions[0] = 0.5f;
+        GeometryMeshSnapshot changed = new GeometryMeshSnapshot(
+            original.id(), original.renderLayer(),
+            original.sectionOriginX(), original.sectionOriginY(), original.sectionOriginZ(),
+            changedPositions, original.normals(), original.colors(), original.textureCoordinates(),
+            original.blockLight(), original.skyLight(), original.materialBits(), original.sectionIndices(),
+            original.indices());
+
+        assertEquals(original.vertexCount(), changed.vertexCount());
+        assertEquals(original.triangleCount(), changed.triangleCount());
+        assertTrue(original.contentHash() != changed.contentHash());
+        assertEquals(original.contentHash(), PackedChunkVertexDecoder.decode(
+            0, 0, 0, "SOLID", 4, PackedChunkVertexDecoder.STRIDE_BYTES, makeQuad()).contentHash());
+    }
+
+    @Test
     void geometryBuffersAreDefensiveCopies() {
         GeometryMeshSnapshot mesh = PackedChunkVertexDecoder.decode(
             0, 0, 0, "SOLID", 4, PackedChunkVertexDecoder.STRIDE_BYTES, makeQuad());
