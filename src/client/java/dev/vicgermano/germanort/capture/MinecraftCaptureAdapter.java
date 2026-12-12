@@ -7,6 +7,7 @@ import dev.vicgermano.germanort.core.scene.SceneSnapshotBuilder;
 import dev.vicgermano.germanort.core.scene.Vec3;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import org.slf4j.Logger;
@@ -43,6 +44,14 @@ public final class MinecraftCaptureAdapter {
                     removed, chunk.getPos().x(), chunk.getPos().z());
             }
             worldRevision++;
+        });
+        ClientWorldEvents.UNLOAD.register((client, world) -> {
+            int removed = SodiumMeshCapture.clearAll();
+            loadedChunkCount = 0;
+            worldRevision++;
+            ticksUntilCapture = 0;
+            latestSnapshot = null;
+            logger.info("Germano RTX cleared {} captured sections after the client world unloaded.", removed);
         });
         ClientTickEvents.END_CLIENT_TICK.register(this::onEndClientTick);
         logger.info("Germano RTX Minecraft capture adapter registered (active render camera + chunk lifecycle + geometry hooks).");
