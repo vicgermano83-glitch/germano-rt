@@ -7,6 +7,7 @@ A rotina que decide se a geometria precisa ser enviada novamente à GPU comparav
 ## Alterações
 
 - Cada `GeometryMeshSnapshot` calcula um fingerprint imutável de todos os atributos, índices, origem da seção e camada.
+- A captura de seções não usa mais uma trava global: construções concorrentes do Sodium podem ser copiadas em paralelo; a publicação e os limites de memória continuam protegidos por `STORE_LOCK`.
 - O uploader inclui esse fingerprint na assinatura da cena.
 - Remeshes com a mesma topologia mas conteúdo diferente agora invalidam os buffers e provocam novo upload, respeitando o intervalo mínimo de upload existente.
 - Os testes garantem que o fingerprint muda quando um atributo muda, mesmo com as mesmas contagens, e permanece estável para conteúdo idêntico.
