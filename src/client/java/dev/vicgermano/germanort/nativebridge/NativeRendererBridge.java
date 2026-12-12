@@ -255,6 +255,12 @@ public final class NativeRendererBridge {
         return nativeUploadGeometry(sessionHandle, vertexBytes, indexBytes);
     }
 
+    /** Clears the currently uploaded geometry buffers after all queued use has completed. */
+    public static void clearUploadedGeometry(long sessionHandle) {
+        requireLoaded();
+        if (sessionHandle != 0L) nativeClearUploadedGeometry(sessionHandle);
+    }
+
     /** Creates a graphics pipeline and a color target separate from Minecraft's rendering window. */
     public static void createOffscreenGraphicsPipeline(
         long sessionHandle, byte[] vertexShaderSpirv, byte[] fragmentShaderSpirv, int width, int height
@@ -291,6 +297,7 @@ public final class NativeRendererBridge {
     private static native long nativeCreateGpuUploadSession();
     private static native String nativeDescribeGpuUploadSession(long sessionHandle);
     private static native long[] nativeUploadGeometry(long sessionHandle, byte[] vertexBytes, byte[] indexBytes);
+    private static native void nativeClearUploadedGeometry(long sessionHandle);
     private static native void nativeCreateOffscreenGraphicsPipeline(
         long sessionHandle, byte[] vertexShaderSpirv, byte[] fragmentShaderSpirv, int width, int height
     );
