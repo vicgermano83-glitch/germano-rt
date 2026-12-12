@@ -4,11 +4,15 @@ import java.util.Objects;
 
 /** Immutable, renderer-neutral triangle geometry captured from a chunk section. */
 public final class GeometryMeshSnapshot {
+    private static final long HASH_OFFSET_BASIS = 0xCBF29CE484222325L;
+    private static final long HASH_PRIME = 0x100000001B3L;
+
     private final String id;
     private final String renderLayer;
     private final int sectionOriginX, sectionOriginY, sectionOriginZ;
     private final float[] positions, normals, colors, textureCoordinates;
     private final int[] blockLight, skyLight, materialBits, sectionIndices, indices;
+    private final long contentHash;
 
     public GeometryMeshSnapshot(
         String id, String renderLayer, int sectionOriginX, int sectionOriginY, int sectionOriginZ,
@@ -60,7 +64,7 @@ public final class GeometryMeshSnapshot {
         }
         for (int index : indices) {
             if (index < 0 || index >= vertexCount) {
-                throw new IllegalArgumentException("index " + index + " is outside vertex range 0.." + (vertexCount - 1));
+                throw new IllegalArgumentException("index " + index + " is outside vertex range 0.. " + (vertexCount - 1));
             }
         }
 
@@ -76,6 +80,7 @@ public final class GeometryMeshSnapshot {
         this.materialBits = materialBits.clone();
         this.sectionIndices = sectionIndices.clone();
         this.indices = indices.clone();
+        this.contentHash = calculateContentHash();
     }
 
     public String id() { return id; }
@@ -85,6 +90,14 @@ public final class GeometryMeshSnapshot {
     public int sectionOriginZ() { return sectionOriginZ; }
     public int vertexCount() { return positions.length / 3; }
     public int triangleCount() { return indices.length / 3; }
+
+    /**
+     * Stable fingerprint of all captured vertex attributes and topology.
+     * Unlike the mesh ID and element counts, this changes when a remesh changes
+     * block positions, light, color, UVs, material flags or indices.
+     */
+    public long contentHash() { return contentHash; }
+
     public float[] positions() { return positions.clone(); }
     public float[] normals() { return normals.clone(); }
     public float[] colors() { return colors.clone(); }
@@ -99,6 +112,40 @@ public final class GeometryMeshSnapshot {
     public long cpuByteSize() {
         return 4L * (positions.length + normals.length + colors.length + textureCoordinates.length
             + blockLight.length + skyLight.length + materialBits.length + sectionIndices.length + indices.length);
+    }
+
+    private long calculateContentHash() {
+        long hash = HASH_OFFSET_BASIS;
+        hash = mix(hash, id.hashCode());
+        hash = mix(hash, renderLayer.hashCode());
+        hash = mix(hash, sectionOriginX);
+        hash = mix(hash, sectionOriginY);
+        hash = mix(hash, sectionOriginZ);
+
+        hash = mix(hash, positions.length);
+        for (float value : positions) hash = mix(hash, Float.floatToIntBits(value));
+        hash = mix(hash, normals.length);
+        for (float value : normals) hash = mix(hash, Float.floatToIntBits(value));
+        hash = mix(hash, colors.length);
+        for (float value : colors) hash = mix(hash, Float.floatToIntBits(value));
+        hash = mix(hash, textureCoordinates.length);
+        for (float value : textureCoordinates) hash = mix(hash, Float.floatToIntBits(value));
+
+        hash = mix(hash, blockLight.length);
+        for (int value : blockLight) hash = mix(hash, value);
+        hash = mix(hash, skyLight.length);
+        for (int value : skyLight) hash = mix(hash, value);
+        hash = mix(hash, materialBits.length);
+        for (int value : materialBits) hash = mix(hash, value);
+        hash = mix(hash, sectionIndices.length);
+        for (int value : sectionIndices) hash = mix(hash, value);
+        hash = mix(hash, indices.length);
+        for (int value : indices) hash = mix(hash, value);
+        return hash;
+    }
+
+    private static long mix(long hash, int value) {
+        return (hash ^ Integer.toUnsignedLong(value)) * HASH_PRIME;
     }
 
     private static String requireText(String value, String name) {
