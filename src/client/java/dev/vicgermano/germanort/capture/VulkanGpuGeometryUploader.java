@@ -57,13 +57,21 @@ public final class VulkanGpuGeometryUploader implements AutoCloseable {
     }
 
     private void onEndClientTick(Minecraft client) {
-        if (disabled || client.player == null || !NativeRendererBridge.isLoaded()) return;
+        if (disabled || !NativeRendererBridge.isLoaded()) return;
+        if (client.player == null) {
+            clearUploadedGeometryIfNeeded("Minecraft world unloaded");
+            return;
+        }
+
         SceneSnapshot snapshot = captureAdapter.latestSnapshot();
-        if (snapshot == null || snapshot.frameId() == lastObservedFrame
-            || snapshot.geometryMeshes().isEmpty()) return;
+        if (snapshot == null || snapshot.frameId() == lastObservedFrame) return;
 
         lastObservedFrame = snapshot.frameId();
         try {
+            if (snapshot.geometryMeshes().isEmpty()) {
+                clearUploadedGeometryIfNeeded("no captured chunk sections remain");
+                return;
+            }
             ensurePipeline();
 
             long now = System.nanoTime();
@@ -82,6 +90,28 @@ public final class VulkanGpuGeometryUploader implements AutoCloseable {
             disabled = true;
             logger.warn("Germano RTX offscreen Vulkan rendering was disabled after a safe failure. "
                 + "Minecraft's renderer, window and swapchain were not modified.", error);
+            close();
+        }
+    }
+
+    /**
+     * Drops the last uploaded scene when its captured world disappears.
+     * Without this, an empty snapshot used to leave the previous world's buffers
+     * resident and the offscreen preview kept drawing stale geometry.
+     */
+    private void clearUploadedGeometryIfNeeded(String reason) {
+        if (sessionHandle == 0L || uploadedIndexCount == 0) return;
+        try {
+            NativeRendererBridge.clearUploadedGeometry(sessionHandle);
+            uploadedIndexCount = 0;
+            lastUploadedGeometryStamp = Long.MIN_VALUE;
+            lastUploadNanos = 0L;
+            lastRenderNanos = 0L;
+            logger.info("Germano RTX cleared Vulkan scene buffers: {}.", reason);
+        } catch (RuntimeException | LinkageError error) {
+            disabled = true;
+            logger.warn("Germano RTX could not clear the previous Vulkan scene after {}. " +
+                "The isolated renderer is being shut down safely.", reason, error);
             close();
         }
     }
