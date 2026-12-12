@@ -23,7 +23,7 @@ A matriz de câmera continua sendo construída para o espaço de recorte Vulkan 
 - Iluminação direcional Lambert simples e leitura dos pixels RGBA8.
 - PNG de diagnóstico em `germanort/debug/offscreen-beta-1.14.png`, atualizado periodicamente.
 
-Quando o mundo descarrega ou a última seção capturada some, o capturador limpa seu cache e a ponte nativa libera os buffers da cena anterior após sincronizar o dispositivo Vulkan. A janela, o framebuffer, a swapchain e o renderizador normal do Minecraft continuam intocados. A renderização do Germano RTX permanece isolada num alvo Vulkan próprio.
+Quando o jogador sai do mundo ou muda para outro objeto `Level`, o capturador limpa seu cache; um epoch impede workers antigas de publicar capturas do mundo anterior. A ponte nativa libera os buffers da cena anterior após sincronizar o dispositivo Vulkan. A janela, o framebuffer, a swapchain e o renderizador normal do Minecraft continuam intocados. A renderização do Germano RTX permanece isolada num alvo Vulkan próprio.
 
 ## Limitações honestas
 
