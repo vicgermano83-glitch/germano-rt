@@ -171,7 +171,7 @@ public final class VulkanGpuGeometryUploader implements AutoCloseable {
                 OFFSCREEN_WIDTH, OFFSCREEN_HEIGHT, BufferedImage.TYPE_INT_ARGB);
             image.setRGB(0, 0, OFFSCREEN_WIDTH, OFFSCREEN_HEIGHT, argb, 0, OFFSCREEN_WIDTH);
             Path preview = FabricLoader.getInstance().getGameDir()
-                .resolve("germanort").resolve("debug").resolve("offscreen-beta-1.12.png");
+                .resolve("germanort").resolve("debug").resolve("offscreen-beta-1.14.png");
             Files.createDirectories(preview.getParent());
             if (!ImageIO.write(image, "PNG", preview.toFile())) {
                 throw new IOException("No PNG ImageIO writer is available.");
@@ -192,6 +192,7 @@ public final class VulkanGpuGeometryUploader implements AutoCloseable {
             value = (value ^ mesh.id().hashCode()) * 0x100000001B3L;
             value = (value ^ mesh.vertexCount()) * 0x100000001B3L;
             value = (value ^ mesh.triangleCount()) * 0x100000001B3L;
+            value = (value ^ mesh.contentHash()) * 0x100000001B3L;
         }
         return value;
     }
