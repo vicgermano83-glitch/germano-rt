@@ -2696,6 +2696,39 @@ Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeReadOffscr
 }
 
 JNIEXPORT void JNICALL
+Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeClearUploadedGeometry(
+    JNIEnv *env, jclass, jlong rawSession) {
+    if (rawSession == 0) {
+        throwJava(env, "java/lang/IllegalArgumentException", "A valid Vulkan upload session is required to clear geometry.");
+        return;
+    }
+
+    auto *session = fromJavaLong<GpuUploadSession *>(rawSession);
+    if (!session || session->device == VK_NULL_HANDLE) {
+        throwJava(env, "java/lang/IllegalStateException", "The Vulkan upload session is not ready to clear geometry.");
+        return;
+    }
+
+    if (session->deviceWaitIdle) {
+        const VkResult waitResult = session->deviceWaitIdle(session->device);
+        if (waitResult != VK_SUCCESS) {
+            throwJava(env, "java/lang/IllegalStateException",
+                "vkDeviceWaitIdle before clearing geometry failed with VkResult " + std::to_string(waitResult) + ".");
+            return;
+        }
+    }
+
+    destroyGpuBuffer(session, session->vertexBuffer, session->vertexMemory);
+    destroyGpuBuffer(session, session->indexBuffer, session->indexMemory);
+    session->vertexBuffer = VK_NULL_HANDLE;
+    session->vertexMemory = VK_NULL_HANDLE;
+    session->indexBuffer = VK_NULL_HANDLE;
+    session->indexMemory = VK_NULL_HANDLE;
+    session->vertexBufferBytes = 0;
+    session->indexBufferBytes = 0;
+}
+
+JNIEXPORT void JNICALL
 Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeDestroyGpuUploadSession(
     JNIEnv *, jclass, jlong rawSession) {
     if (rawSession == 0) return;
