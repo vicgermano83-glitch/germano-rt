@@ -64,7 +64,7 @@ public final class GeometryMeshSnapshot {
         }
         for (int index : indices) {
             if (index < 0 || index >= vertexCount) {
-                throw new IllegalArgumentException("index " + index + " is outside vertex range 0.. " + (vertexCount - 1));
+                throw new IllegalArgumentException("index " + index + " is outside vertex range 0.." + (vertexCount - 1));
             }
         }
 
