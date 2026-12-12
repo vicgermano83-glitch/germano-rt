@@ -2,7 +2,11 @@
 
 Mod independente de captura e renderização Vulkan para **Minecraft Java 26.3 + Fabric**.
 
-> **Versão em desenvolvimento:** 0.2.0-beta.1.13 — Active Camera Capture.
+> **Versão em desenvolvimento:** 0.2.0-beta.1.14 — Content-Aware Geometry Refresh.
+
+## Beta 1.14 — atualização correta da geometria
+
+O uploader agora compara o conteúdo real dos meshes, não apenas o identificador e as quantidades de vértices/triângulos. Quando o Sodium reconstrói uma seção com a mesma topologia mas altera posições, cores, UVs, luz ou atributos de material, o Germano RTX detecta a mudança e envia os buffers novamente. O fingerprint é calculado uma vez por snapshot imutável e testado com remeshes de mesma dimensão.
 
 ## Beta 1.13 — câmera ativa e enquadramento
 
@@ -17,7 +21,7 @@ A matriz de câmera continua sendo construída para o espaço de recorte Vulkan 
 - Pipeline gráfico offscreen independente, com alvo RGBA8 de 256×144.
 - Imagem de profundidade dedicada, depth test `LESS` e depth write.
 - Iluminação direcional Lambert simples e leitura dos pixels RGBA8.
-- PNG de diagnóstico em `germanort/debug/offscreen-beta-1.12.png`, atualizado periodicamente.
+- PNG de diagnóstico em `germanort/debug/offscreen-beta-1.14.png`, atualizado periodicamente.
 
 A janela, o framebuffer, a swapchain e o renderizador normal do Minecraft continuam intocados. A renderização do Germano RTX permanece isolada num alvo Vulkan próprio.
 
