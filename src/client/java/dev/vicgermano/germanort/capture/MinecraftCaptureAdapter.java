@@ -7,7 +7,6 @@ import dev.vicgermano.germanort.core.scene.SceneSnapshotBuilder;
 import dev.vicgermano.germanort.core.scene.Vec3;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import org.slf4j.Logger;
@@ -25,6 +24,7 @@ public final class MinecraftCaptureAdapter {
     private int loadedChunkCount;
     private long worldRevision;
     private long frameId;
+    private Object lastWorldIdentity;
     private volatile SceneSnapshot latestSnapshot;
 
     public MinecraftCaptureAdapter(Logger logger) {
@@ -45,22 +45,26 @@ public final class MinecraftCaptureAdapter {
             }
             worldRevision++;
         });
-        ClientWorldEvents.UNLOAD.register((client, world) -> {
-            int removed = SodiumMeshCapture.clearAll();
-            loadedChunkCount = 0;
-            worldRevision++;
-            ticksUntilCapture = 0;
-            latestSnapshot = null;
-            logger.info("Germano RTX cleared {} captured sections after the client world unloaded.", removed);
-        });
         ClientTickEvents.END_CLIENT_TICK.register(this::onEndClientTick);
         logger.info("Germano RTX Minecraft capture adapter registered (active render camera + chunk lifecycle + geometry hooks).");
     }
 
     private void onEndClientTick(Minecraft client) {
         if (client.player == null) {
+            if (lastWorldIdentity != null) {
+                clearCapturedWorld("player left the current world");
+                lastWorldIdentity = null;
+            }
             ticksUntilCapture = 0;
             return;
+        }
+
+        Object currentWorldIdentity = client.player.level();
+        if (lastWorldIdentity != currentWorldIdentity) {
+            if (lastWorldIdentity != null) {
+                clearCapturedWorld("client player changed worlds");
+            }
+            lastWorldIdentity = currentWorldIdentity;
         }
         if (++ticksUntilCapture < CAPTURE_INTERVAL_TICKS) return;
         ticksUntilCapture = 0;
@@ -102,6 +106,21 @@ public final class MinecraftCaptureAdapter {
         } catch (RuntimeException exception) {
             logger.warn("Germano RTX skipped one scene snapshot; Minecraft rendering is unchanged.", exception);
         }
+    }
+
+    /**
+     * Clears retained CPU geometry when the client leaves a world or the player's
+     * world object changes. This uses the lifecycle state already exposed by the
+     * client tick, avoiding a dependency on a world-unload event not present in
+     * every Fabric API line.
+     */
+    private void clearCapturedWorld(String reason) {
+        int removed = SodiumMeshCapture.clearAll();
+        loadedChunkCount = 0;
+        worldRevision++;
+        ticksUntilCapture = 0;
+        latestSnapshot = null;
+        logger.info("Germano RTX cleared {} captured sections: {}.", removed, reason);
     }
 
     /** Returns the most recently published immutable scene snapshot, or null before the first capture. */
