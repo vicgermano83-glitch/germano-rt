@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Optional reflection-only bridge from Sodium's meshing output to bounded,
@@ -32,6 +33,8 @@ public final class SodiumMeshCapture {
     private static final AtomicBoolean HOOK_REPORTED = new AtomicBoolean();
     private static final AtomicBoolean FAILURE_REPORTED = new AtomicBoolean();
     private static final AtomicInteger ACCEPTED_CAPTURE_COUNT = new AtomicInteger();
+    /** Invalidates worker captures that began before a client-world unload. */
+    private static final AtomicLong CAPTURE_EPOCH = new AtomicLong();
     private static long retainedRawBytes;
     private static long retainedCpuBytes;
 
@@ -46,6 +49,7 @@ public final class SodiumMeshCapture {
     /** Copies each accepted pass before Sodium can free or recycle its temporary NativeBuffer. */
     public static void capture(Object task, Object output) {
         if (task == null || output == null) return;
+        long captureEpoch = CAPTURE_EPOCH.get();
 
         // Sodium completes section builds on multiple worker threads. Do not put a single
         // global capture gate here: it would silently discard every section that finishes
@@ -100,7 +104,7 @@ public final class SodiumMeshCapture {
             SodiumCapturedSection snapshot = new SodiumCapturedSection(
                 originX, originY, originZ, meshes, totalRawBytes, System.nanoTime());
 
-            if (store(snapshot)) {
+            if (store(snapshot, captureEpoch)) {
                 int accepted = ACCEPTED_CAPTURE_COUNT.incrementAndGet();
                 if (accepted <= 5 || accepted % 8 == 0) {
                     Stats stats = stats();
@@ -134,6 +138,9 @@ public final class SodiumMeshCapture {
     /** Clears every retained section when Minecraft unloads the client world. */
     public static int clearAll() {
         synchronized (STORE_LOCK) {
+            // Any capture already decoding on a Sodium worker belongs to the world
+            // that just unloaded. Invalidate it before clearing the retained map.
+            CAPTURE_EPOCH.incrementAndGet();
             int removed = RETAINED.size();
             RETAINED.clear();
             retainedRawBytes = 0L;
@@ -174,7 +181,7 @@ public final class SodiumMeshCapture {
         }
     }
 
-    private static boolean store(SodiumCapturedSection section) {
+    private static boolean store(SodiumCapturedSection section, long captureEpoch) {
         long cpuBytes = section.cpuGeometryByteSize();
         long rawBytes = section.rawByteSize();
         if (rawBytes <= 0L || rawBytes > MAX_SECTION_RAW_BYTES
@@ -182,6 +189,9 @@ public final class SodiumMeshCapture {
 
         SectionKey key = new SectionKey(section.sectionOriginX(), section.sectionOriginY(), section.sectionOriginZ());
         synchronized (STORE_LOCK) {
+            if (captureEpoch != CAPTURE_EPOCH.get()) {
+                return false;
+            }
             SodiumCapturedSection previous = RETAINED.remove(key);
             if (previous != null) {
                 retainedRawBytes -= previous.rawByteSize();
