@@ -6,7 +6,7 @@ Mod independente de captura e renderização Vulkan para **Minecraft Java 26.3 +
 
 ## Beta 1.14 — atualização correta da geometria
 
-O uploader agora compara o conteúdo real dos meshes, não apenas o identificador e as quantidades de vértices/triângulos. Quando o Sodium reconstrói uma seção com a mesma topologia mas altera posições, cores, UVs, luz ou atributos de material, o Germano RTX detecta a mudança e envia os buffers novamente. O fingerprint é calculado uma vez por snapshot imutável e testado com remeshes de mesma dimensão.
+O uploader agora compara o conteúdo real dos meshes, não apenas o identificador e as quantidades de vértices/triângulos. O capturador também não descarta mais automaticamente seções que terminam em paralelo: a cópia pode ocorrer em várias workers e a publicação continua sincronizada. Quando o Sodium reconstrói uma seção com a mesma topologia mas altera posições, cores, UVs, luz ou atributos de material, o Germano RTX detecta a mudança e envia os buffers novamente. O fingerprint é calculado uma vez por snapshot imutável e testado com remeshes de mesma dimensão.
 
 ## Beta 1.13 — câmera ativa e enquadramento
 
