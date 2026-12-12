@@ -23,11 +23,11 @@ A matriz de câmera continua sendo construída para o espaço de recorte Vulkan 
 - Iluminação direcional Lambert simples e leitura dos pixels RGBA8.
 - PNG de diagnóstico em `germanort/debug/offscreen-beta-1.14.png`, atualizado periodicamente.
 
-A janela, o framebuffer, a swapchain e o renderizador normal do Minecraft continuam intocados. A renderização do Germano RTX permanece isolada num alvo Vulkan próprio.
+Quando o mundo descarrega ou a última seção capturada some, o capturador limpa seu cache e a ponte nativa libera os buffers da cena anterior após sincronizar o dispositivo Vulkan. A janela, o framebuffer, a swapchain e o renderizador normal do Minecraft continuam intocados. A renderização do Germano RTX permanece isolada num alvo Vulkan próprio.
 
 ## Limitações honestas
 
-**A Beta 1.13 ainda não é ray tracing.** Ela usa rasterização Vulkan tradicional, depth testing e iluminação difusa simples. O PNG é uma prévia técnica da cena capturada, não uma substituição do que aparece na janela do Minecraft.
+**A Beta 1.14 ainda não é ray tracing.** Ela usa rasterização Vulkan tradicional, depth testing e iluminação difusa simples. O PNG é uma prévia técnica da cena capturada, não uma substituição do que aparece na janela do Minecraft.
 
 Ainda faltam captura/aplicação das texturas do atlas do Minecraft, materiais PBR completos, sombras, reflexos, iluminação global, denoising e composição da imagem final com o jogo. BLAS/TLAS e os shaders de ray tracing ainda não foram ativados.
 
@@ -37,4 +37,4 @@ Ainda faltam captura/aplicação das texturas do atlas do Minecraft, materiais P
 - Java: **25**
 - Fabric Loader: **0.20.1**
 - Fabric API: **0.169.0+26.3**
-- Mod: **0.2.0-beta.1.13**
+- Mod: **0.2.0-beta.1.14**
