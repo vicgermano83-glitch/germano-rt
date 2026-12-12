@@ -31,7 +31,6 @@ public final class SodiumMeshCapture {
     private static final LinkedHashMap<SectionKey, SodiumCapturedSection> RETAINED = new LinkedHashMap<>();
     private static final AtomicBoolean HOOK_REPORTED = new AtomicBoolean();
     private static final AtomicBoolean FAILURE_REPORTED = new AtomicBoolean();
-    private static final AtomicBoolean CAPTURE_IN_PROGRESS = new AtomicBoolean();
     private static final AtomicInteger ACCEPTED_CAPTURE_COUNT = new AtomicInteger();
     private static long retainedRawBytes;
     private static long retainedCpuBytes;
@@ -46,8 +45,12 @@ public final class SodiumMeshCapture {
 
     /** Copies each accepted pass before Sodium can free or recycle its temporary NativeBuffer. */
     public static void capture(Object task, Object output) {
-        if (task == null || output == null || !CAPTURE_IN_PROGRESS.compareAndSet(false, true)) return;
+        if (task == null || output == null) return;
 
+        // Sodium completes section builds on multiple worker threads. Do not put a single
+        // global capture gate here: it would silently discard every section that finishes
+        // while another section is being copied. The retained map and its memory budget
+        // are protected by STORE_LOCK in store() and snapshotGeometryMeshes().
         try {
             Object section = invoke(task, "getRenderSection");
             int originX = ((Number) invoke(section, "getOriginX")).intValue();
@@ -117,8 +120,6 @@ public final class SodiumMeshCapture {
                 LOGGER.warn("Germano RTX could not decode one Sodium chunk build output. "
                     + "That capture was skipped; Minecraft rendering remains unchanged.", error);
             }
-        } finally {
-            CAPTURE_IN_PROGRESS.set(false);
         }
     }
 
