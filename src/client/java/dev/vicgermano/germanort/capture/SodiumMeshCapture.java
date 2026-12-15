@@ -105,19 +105,9 @@ public final class SodiumMeshCapture {
                 originX, originY, originZ, meshes, totalRawBytes, System.nanoTime());
 
             if (store(snapshot, captureEpoch)) {
-                int accepted = ACCEPTED_CAPTURE_COUNT.incrementAndGet();
-                if (accepted <= 5 || accepted % 8 == 0) {
-                    Stats stats = stats();
-                    LOGGER.info(
-                        "Germano RTX renderer-neutral geometry captured: sectionOrigin=({},{},{}) passes={} "
-                            + "vertices={} triangles={} sourceBytes={} retainedSections={} retainedMeshes={} "
-                            + "retainedVertices={} retainedTriangles={} retainedRawBytes={} cpuGeometryBytes={}. "
-                            + "Copied and decoded on CPU; no Vulkan or Minecraft render resources were changed.",
-                        originX, originY, originZ, snapshot.meshes().size(),
-                        snapshot.totalVertexCount(), snapshot.totalTriangleCount(), snapshot.rawByteSize(),
-                        stats.sections(), stats.meshes(), stats.vertices(), stats.triangles(),
-                        stats.rawBytes(), stats.cpuBytes());
-                }
+                // Per-section details are intentionally omitted from INFO logs.
+                // MinecraftCaptureAdapter emits a compact aggregate scene summary.
+                ACCEPTED_CAPTURE_COUNT.incrementAndGet();
             }
         } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
             if (FAILURE_REPORTED.compareAndSet(false, true)) {
