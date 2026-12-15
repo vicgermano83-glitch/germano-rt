@@ -146,7 +146,7 @@ public final class VulkanGpuGeometryUploader implements AutoCloseable {
         uploadedIndexCount = Math.multiplyExact(packed.triangleCount(), 3);
         lastUploadedGeometryStamp = geometryStamp;
         lastUploadNanos = System.nanoTime();
-        logger.info(
+        logger.debug(
             "Germano RTX GPU geometry uploaded: frame={} worldRevision={} meshes={} vertices={} triangles={} "
                 + "vertexBuffer=0x{} indexBuffer=0x{} vertexBytes={} indexBytes={}.",
             snapshot.frameId(), snapshot.worldRevision(), packed.meshRanges().size(),
@@ -167,7 +167,7 @@ public final class VulkanGpuGeometryUploader implements AutoCloseable {
         lastRenderNanos = System.nanoTime();
         renderedFrames++;
         if (renderedFrames == 1L || renderedFrames % 4L == 0L) {
-            logger.info(
+            logger.debug(
                 "Germano RTX offscreen scene rendered: frame={} target={}x{} indices={} coveredPixels={} "
                     + "pixelHash={} depthTest=LESS drawPath=VulkanGraphicsPipeline.",
                 snapshot.frameId(), result[0], result[1], result[4], result[2],
@@ -207,7 +207,7 @@ public final class VulkanGpuGeometryUploader implements AutoCloseable {
                 throw new IOException("No PNG ImageIO writer is available.");
             }
             lastPreviewNanos = now;
-            logger.info("Germano RTX Vulkan preview image saved: {}", preview.toAbsolutePath());
+            logger.debug("Germano RTX Vulkan preview image saved: {}", preview.toAbsolutePath());
         } catch (IOException | RuntimeException | LinkageError error) {
             if (!previewWarningLogged) {
                 previewWarningLogged = true;
