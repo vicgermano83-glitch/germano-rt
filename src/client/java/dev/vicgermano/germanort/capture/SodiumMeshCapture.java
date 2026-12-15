@@ -102,10 +102,7 @@ public final class SodiumMeshCapture {
             SodiumCapturedSection snapshot = new SodiumCapturedSection(
                 originX, originY, originZ, meshes, totalRawBytes, System.nanoTime());
 
-            if (store(snapshot, captureEpoch)) {
-                // Per-section details are intentionally omitted from INFO logs.
-                // MinecraftCaptureAdapter emits a compact aggregate scene summary.
-            }
+            store(snapshot, captureEpoch);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
             if (FAILURE_REPORTED.compareAndSet(false, true)) {
                 LOGGER.warn("Germano RTX could not decode one Sodium chunk build output. "
