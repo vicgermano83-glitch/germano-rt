@@ -17,7 +17,7 @@ import java.util.Objects;
 /** Captures the active Minecraft render camera, chunk lifecycle and bounded Sodium geometry. */
 public final class MinecraftCaptureAdapter {
     private static final int CAPTURE_INTERVAL_TICKS = 5;
-    private static final int LOG_INTERVAL_FRAMES = 1200; // about once per minute
+    private static final int LOG_INTERVAL_FRAMES = 240; // about once per minute
 
     private final Logger logger;
     private int ticksUntilCapture;
