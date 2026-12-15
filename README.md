@@ -2,7 +2,11 @@
 
 Mod independente de captura e renderização Vulkan para **Minecraft Java 26.3 + Fabric**.
 
-> **Versão em desenvolvimento:** 0.2.0-beta.1.14 — Content-Aware Geometry Refresh.
+> **Versão em desenvolvimento:** 0.2.0-beta.1.15 — Compact Logging.
+
+## Beta 1.15 — logs compactos
+
+As mensagens detalhadas de cada seção de chunk deixaram de ser gravadas no nível INFO. O capturador mantém os dados normalmente e apresenta apenas um resumo agregado quando a primeira geometria fica disponível e, depois, aproximadamente uma vez por minuto. Estatísticas de upload, renderização offscreen e gravação da prévia foram rebaixadas para DEBUG. Avisos, falhas e eventos importantes de inicialização/limpeza continuam registrados.
 
 ## Beta 1.14 — atualização correta da geometria
 
@@ -37,4 +41,4 @@ Ainda faltam captura/aplicação das texturas do atlas do Minecraft, materiais P
 - Java: **25**
 - Fabric Loader: **0.20.1**
 - Fabric API: **0.169.0+26.3**
-- Mod: **0.2.0-beta.1.14**
+- Mod: **0.2.0-beta.1.15**
