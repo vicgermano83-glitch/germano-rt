@@ -14,7 +14,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -32,7 +31,6 @@ public final class SodiumMeshCapture {
     private static final LinkedHashMap<SectionKey, SodiumCapturedSection> RETAINED = new LinkedHashMap<>();
     private static final AtomicBoolean HOOK_REPORTED = new AtomicBoolean();
     private static final AtomicBoolean FAILURE_REPORTED = new AtomicBoolean();
-    private static final AtomicInteger ACCEPTED_CAPTURE_COUNT = new AtomicInteger();
     /** Invalidates worker captures that began before a client-world unload. */
     private static final AtomicLong CAPTURE_EPOCH = new AtomicLong();
     private static long retainedRawBytes;
@@ -107,7 +105,6 @@ public final class SodiumMeshCapture {
             if (store(snapshot, captureEpoch)) {
                 // Per-section details are intentionally omitted from INFO logs.
                 // MinecraftCaptureAdapter emits a compact aggregate scene summary.
-                ACCEPTED_CAPTURE_COUNT.incrementAndGet();
             }
         } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
             if (FAILURE_REPORTED.compareAndSet(false, true)) {
