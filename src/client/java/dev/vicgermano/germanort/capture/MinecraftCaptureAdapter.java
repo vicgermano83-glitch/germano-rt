@@ -17,7 +17,7 @@ import java.util.Objects;
 /** Captures the active Minecraft render camera, chunk lifecycle and bounded Sodium geometry. */
 public final class MinecraftCaptureAdapter {
     private static final int CAPTURE_INTERVAL_TICKS = 5;
-    private static final int LOG_INTERVAL_FRAMES = 20;
+    private static final int LOG_INTERVAL_FRAMES = 1200; // about once per minute
 
     private final Logger logger;
     private int ticksUntilCapture;
@@ -26,6 +26,7 @@ public final class MinecraftCaptureAdapter {
     private long frameId;
     private Object lastWorldIdentity;
     private volatile SceneSnapshot latestSnapshot;
+    private boolean sceneSummaryLogged;
 
     public MinecraftCaptureAdapter(Logger logger) {
         this.logger = Objects.requireNonNull(logger, "logger");
@@ -87,8 +88,9 @@ public final class MinecraftCaptureAdapter {
             SceneSnapshot snapshot = builder.build();
             latestSnapshot = snapshot;
 
-            if (frameId == 1L || frameId % LOG_INTERVAL_FRAMES == 0L) {
-                SodiumMeshCapture.Stats stats = SodiumMeshCapture.stats();
+            SodiumMeshCapture.Stats stats = SodiumMeshCapture.stats();
+            if (stats.sections() > 0 && (!sceneSummaryLogged || frameId % LOG_INTERVAL_FRAMES == 0L)) {
+                sceneSummaryLogged = true;
                 long vertices = snapshot.geometryMeshes().stream().mapToLong(GeometryMeshSnapshot::vertexCount).sum();
                 long triangles = snapshot.geometryMeshes().stream().mapToLong(GeometryMeshSnapshot::triangleCount).sum();
                 logger.info(
@@ -120,6 +122,7 @@ public final class MinecraftCaptureAdapter {
         worldRevision++;
         ticksUntilCapture = 0;
         latestSnapshot = null;
+        sceneSummaryLogged = false;
         logger.info("Germano RTX cleared {} captured sections: {}.", removed, reason);
     }
 
