@@ -1,0 +1,170 @@
+name: Build Germano RTX
+
+on:
+  push:
+    branches:
+      - main
+      - "dev/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shader-build:
+    name: Compile offscreen Vulkan shaders
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install GLSL compiler and SPIR-V validator
+        run: |
+          # Some hosted images include a Microsoft apt feed that can return 403.
+          # It is unrelated to this build; remove only that optional feed before apt refresh.
+          sudo rm -f /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/*packages.microsoft*
+          sudo apt-get update
+          sudo apt-get install -y glslang-tools
+
+      - name: Compile shaders for Vulkan 1.0
+        run: |
+          mkdir -p build-shaders
+          glslangValidator -V --target-env vulkan1.0 -S vert src/shaders/offscreen_scene.vert -o build-shaders/offscreen_scene.vert.spv
+          glslangValidator -V --target-env vulkan1.0 -S frag src/shaders/offscreen_scene.frag -o build-shaders/offscreen_scene.frag.spv
+          spirv-val --target-env vulkan1.0 build-shaders/offscreen_scene.vert.spv
+          spirv-val --target-env vulkan1.0 build-shaders/offscreen_scene.frag.spv
+          test -s build-shaders/offscreen_scene.vert.spv
+          test -s build-shaders/offscreen_scene.frag.spv
+
+      - name: Upload compiled Vulkan shaders
+        uses: actions/upload-artifact@v4
+        with:
+          name: germanort-shaders
+          path: build-shaders/*.spv
+          if-no-files-found: error
+
+  native-check:
+    name: Native SDL3 bridge / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 25 for JNI
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Configure native build (Linux)
+        if: runner.os == 'Linux'
+        run: cmake -S native -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Configure native build (Windows)
+        if: runner.os == 'Windows'
+        run: cmake -S native -B build-native -A x64
+
+      - name: Build native bridge (Linux)
+        if: runner.os == 'Linux'
+        run: cmake --build build-native --parallel
+
+      - name: Verify JNI image-view exports (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          nm -D --defined-only build-native/libgermanort.so > build-native/jni-exports.txt
+          grep -F "Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeCreateVulkanImageViews" build-native/jni-exports.txt
+          grep -F "Java_dev_vicgermano_germanort_nativebridge_NativeRendererBridge_nativeDestroyVulkanImageViews" build-native/jni-exports.txt
+
+      - name: Build native bridge (Windows)
+        if: runner.os == 'Windows'
+        run: cmake --build build-native --config Release --parallel
+
+      - name: Upload Linux native library
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: germanort-linux-x64
+          path: build-native/libgermanort.so
+          if-no-files-found: error
+
+      - name: Upload Windows native library
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: germanort-windows-x64
+          path: build-native/Release/germanort.dll
+          if-no-files-found: error
+
+  build:
+    name: Minecraft 26.3 / Java 25
+    needs: [native-check, shader-build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Gradle 9.8.2
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.8.2"
+
+      - name: Download platform native libraries
+        uses: actions/download-artifact@v4
+        with:
+          pattern: germanort-*-x64
+          path: native-binaries
+          merge-multiple: true
+
+      - name: Download compiled Vulkan shaders
+        uses: actions/download-artifact@v4
+        with:
+          name: germanort-shaders
+          path: compiled-shaders
+
+      - name: Prepare Fabric mod icon
+        shell: bash
+        run: |
+          mkdir -p src/main/resources/assets/germanort
+          base64 --decode assets/germanort/icon.png.base64 > src/main/resources/assets/germanort/icon.png
+          test -s src/main/resources/assets/germanort/icon.png
+
+      - name: Embed native libraries in the mod JAR
+        shell: bash
+        run: |
+          mkdir -p src/main/resources/natives/windows-x86_64
+          mkdir -p src/main/resources/natives/linux-x86_64
+          mkdir -p src/main/resources/assets/germanort/shaders
+          cp native-binaries/germanort.dll src/main/resources/natives/windows-x86_64/germanort.dll
+          cp native-binaries/libgermanort.so src/main/resources/natives/linux-x86_64/libgermanort.so
+          cp compiled-shaders/offscreen_scene.vert.spv src/main/resources/assets/germanort/shaders/offscreen_scene.vert.spv
+          cp compiled-shaders/offscreen_scene.frag.spv src/main/resources/assets/germanort/shaders/offscreen_scene.frag.spv
+
+      - name: Compile and package
+        run: gradle --no-daemon build
+
+      - name: Upload Germano RTX mod JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: germano-rt-minecraft-26.3
+          path: |
+            build/libs/*.jar
+            !build/libs/*-sources.jar
+          if-no-files-found: error

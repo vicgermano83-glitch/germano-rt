@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "germanort",
+  "version": "${version}",
+  "name": "Germano RTX",
+  "description": "Independent Minecraft 26.3 renderer with camera, chunk-context and bounded Sodium mesh capture.",
+  "authors": [
+    "VicGermano"
+  ],
+  "icon": "assets/germanort/icon.png",
+  "contact": {
+    "sources": "https://github.com/vicgermano83-glitch/germano-rt"
+  },
+  "environment": "client",
+  "mixins": [
+    "germanort.mixins.json"
+  ],
+  "entrypoints": {
+    "client": [
+      "dev.vicgermano.germanort.GermanoRtClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "fabric-api": ">=0.169.0+26.3",
+    "minecraft": "26.3",
+    "java": ">=25"
+  }
+}
